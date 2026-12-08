@@ -1,43 +1,11 @@
 extends RefCounted
-##The aircraft copy and the worker thread. The dock hands over the aircraft being edited and the conditions one
-##run is flown at; the worker deep-copies the aircraft into a viewport of its own, gathers the nodes the sweeps
-##reach into on the main thread, and flies the asked-for sweeps against the copy on the worker thread, leaving
-##the answers in a typed object the dock picks up. The dock touches none of the copy, and the thread touches
-##nothing else.
+##The aircraft copy and the worker thread. The dock hands over the aircraft being edited, the air one run is
+##declared to fly in, and the charts of the open tab in the order their answers are read; the worker
+##deep-copies the aircraft into a viewport of its own, gathers the nodes the sweeps reach into on the main
+##thread, and flies each chart's test against the copy on the worker thread. The dock touches none of the copy,
+##and the thread touches nothing of the dock: each chart reads the conditions it needs itself.
 ##
-##Each run gets its own Conditions built on the main thread, and the thread reads them and nothing of the dock:
-##nothing is written back across the boundary except the results themselves.
-
-#the conditions one run is flown at, read from the dock's fields by the dock itself before the run starts. the
-#thread reads these and writes nothing
-class Conditions:
-	var runs_static := false
-	var runs_turn := false
-	var runs_altitude := false
-	var runs_response := false
-	var test_speed := 250.0
-	var sweep_points := 96
-	var reference : TestAirframe.ReferenceDimensions = null
-	var altitude := 5000.0
-	var density := 1.225
-	var pressure := 101325.0
-	var sound_speed := 340.0
-	var load_limit := 9.0
-	var turn_points := 64
-	var altitude_points := 12
-	var ladder : AeroAltitudeSweeps.AltitudeLadder = null
-	var response_axis := "pitch"
-	var response_speed := 250.0
-	var response_pressures := 8
-	var response_skip_lowest := 0
-	var response_seconds := 5.0
-
-#the answers of one run, one typed result per test that was flown
-class Results:
-	var static_analysis : AeroSweeps.StaticAnalysis = null
-	var turn_chart : AeroTurnSweeps.TurnChart = null
-	var altitude_sweep : AeroAltitudeSweeps.AltitudeSweep = null
-	var response : ControlResponse.ResponseResult = null
+##The answers stay on the charts that flew them, so nothing is handed back across the boundary at all.
 
 #where the copy's viewport is parented, which is the dock: the copy has to enter a tree to initialize like any
 #aircraft, but it never draws and its world is its own
@@ -45,9 +13,8 @@ var viewport_parent : Node
 var viewport : SubViewport
 var copy : AeroBody3D
 var airframe : TestAirframe
+var charts : Array = []
 var task := -1
-var conditions : Conditions
-var results : Results
 
 func _init(parent : Node) -> void:
 	viewport_parent = parent
@@ -57,8 +24,8 @@ func is_running() -> bool:
 	return task != -1
 
 #copies the aircraft for the run to fly against, gathers what the sweeps reach into, and starts the thread
-func begin(aircraft : AeroBody3D, request : Conditions) -> void:
-	conditions = request
+func begin(aircraft : AeroBody3D, altitude : float, density : float, pressure : float, tab_charts : Array) -> void:
+	charts = tab_charts
 	copy = copy_aircraft(aircraft)
 
 	#a sweep works its forces out for itself rather than flying the copy frame by frame, so the copy is taken out
@@ -85,28 +52,16 @@ func begin(aircraft : AeroBody3D, request : Conditions) -> void:
 	airframe.control = TestAirframe.control_component(copy)
 	#the inertia is read here, on the main thread: a worker asking for it waits about a second a call
 	airframe.inertia = copy.get_moment_of_inertia()
-	airframe.altitude = request.altitude
-	airframe.density = request.density
-	airframe.pressure = request.pressure
+	airframe.altitude = altitude
+	airframe.density = density
+	airframe.pressure = pressure
 
-	results = Results.new()
 	task = WorkerThreadPool.add_task(_run, false, "wind tunnel sweeps")
 
-#the worker thread: flies the asked-for sweeps against the copy and leaves the results where the dock picks them up
+#the worker thread: flies each chart's test against the copy, in the order the dock settled their dependencies
 func _run() -> void:
-	if conditions.runs_static:
-		results.static_analysis = AeroSweeps.static_analysis(airframe, conditions.test_speed,
-			conditions.density, conditions.pressure, conditions.sweep_points, conditions.reference)
-	if conditions.runs_turn:
-		results.turn_chart = AeroTurnSweeps.turn_performance(airframe, conditions.density,
-			conditions.pressure, conditions.sound_speed, conditions.load_limit, conditions.turn_points)
-	if conditions.runs_altitude:
-		results.altitude_sweep = AeroAltitudeSweeps.altitude_sweep(airframe, conditions.ladder,
-			conditions.load_limit, conditions.altitude_points)
-	if conditions.runs_response:
-		results.response = ControlResponse.response(airframe, conditions.response_axis, conditions.response_speed,
-			conditions.density, conditions.pressure, conditions.sound_speed, conditions.response_pressures,
-			conditions.response_skip_lowest, conditions.response_seconds)
+	for chart in charts:
+		chart.run_tests(airframe)
 
 #whether the run has landed, which it reports exactly once
 func poll() -> bool:
@@ -117,12 +72,10 @@ func poll() -> bool:
 	task = -1
 	return true
 
-#the results of the finished run, with the copy put away
-func take_results() -> Results:
-	var finished := results
-	results = null
+#the run is over: the copy goes away and the charts keep their answers
+func finish() -> void:
 	free_copy()
-	return finished
+	charts = []
 
 #the worker is holding the copy while the dock is going away, so it is waited for rather than left reading freed
 #nodes
@@ -138,7 +91,6 @@ func free_copy() -> void:
 		copy.queue_free()
 		copy = null
 	airframe = null
-	conditions = null
 
 #a copy of the aircraft for a run to fly against, so the nodes being edited are never touched. it goes into the
 #viewport of its own, so it enters a tree and initializes like any aircraft, and it keeps its script instances:

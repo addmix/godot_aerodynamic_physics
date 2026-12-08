@@ -83,6 +83,10 @@ const MIN_MOVED_DEFLECTION := 0.5
 #meters a second
 const CORNER_TOLERANCE := 0.25
 
+#how long a step is flown for: long enough for a quick rate to peak and settle and for what is left over to show,
+#short enough to wait for
+const STEP_SECONDS := 5.0
+
 #which component of a vector each axis name means
 static func axis_index(axis : String) -> int:
 	return maxi(AXES.find(axis.to_lower()), 0)
@@ -499,6 +503,53 @@ static func trim_angle(airframe : TestAirframe, speed : float, density : float, 
 			high_load = load
 
 	return (low + high) * 0.5
+
+#how a condition's load answers the limit: how long it took to get there, how far over it went, when it last
+#left the band around it, and how much of the run was spent on the wrong side. the last one is signed, so a
+#negative score is a response that never came up to the limit and a positive one is a response that sat over it
+static func response_stats(trace : Trace) -> Dictionary:
+	var stats := {"damping": "over-damped", "rise": NAN, "peak": 0.0, "settle": NAN, "off": 0.0}
+	var count : int = trace.load.size()
+	var limit : float = trace.g_limit
+	if count < 2 or limit <= 0.0: return stats
+
+	var times := trace.times()
+	var step : float = times[count - 1] / float(count - 1)
+	var peak := -INF
+	var off := 0.0
+	for index : int in count:
+		peak = maxf(peak, trace.load[index])
+		off += (trace.load[index] - limit) / limit * step
+	stats.peak = peak - limit
+	stats.off = off * 100.0
+
+	for sample : int in count:
+		if trace.load[sample] < 0.9 * limit: continue
+		stats.rise = times[sample]
+		break
+
+	#the last moment it was outside two percent of the limit: everything after that is settled
+	var outside := -1.0
+	for moment : int in count:
+		if absf(trace.load[moment] - limit) > 0.02 * limit: outside = times[moment]
+	if outside < times[count - 1]: stats.settle = outside
+
+	var overshoot : float = stats.peak / limit
+	if stats.settle >= 0.0:
+		stats.damping = "under-damped" if overshoot > 0.05 else ("lightly damped" if overshoot > 0.01 else "damped")
+	else:
+		stats.damping = "under-damped" if overshoot > 0.05 else "over-damped"
+
+	return stats
+
+#the color a condition is known by in every chart of the tab: red through yellow under the speed the wing
+#first holds the limit at, that speed in white, and green through blue above it, so the row reads as the two
+#sides of the corner at a glance
+static func condition_color(index : int, below : int, above : int) -> Color:
+	if index == below: return Color(1, 1, 1)
+	if index < below:
+		return Color.from_hsv(remap(index, 0.0, maxf(below - 1.0, 1.0), 0.0, 0.16), 0.65, 1.0)
+	return Color.from_hsv(remap(index - below - 1.0, 0.0, maxf(above - 1.0, 1.0), 0.33, 0.6), 0.65, 1.0)
 
 #one step of the chosen axis, flown from the state the edit left behind, starting at the trim attitude for its speed
 static func response_step(airframe : TestAirframe, axis : String, seconds : float, speed : float) -> Trace:

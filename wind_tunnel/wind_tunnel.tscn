@@ -3,6 +3,22 @@
 [ext_resource type="Script" uid="uid://o13cc7vyfujj" path="res://addons/godot_aerodynamic_physics/wind_tunnel/wind_tunnel.gd" id="1_0j80l"]
 [ext_resource type="Script" uid="uid://fpja68jul0t3" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graph.gd" id="2_1ggli"]
 [ext_resource type="Script" uid="uid://40qr5t6shpqc" path="res://addons/godot_aerodynamic_physics/utils/loading_spinner.gd" id="3_40qr5"]
+[ext_resource type="Script" uid="uid://o30n83qguoaa" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/lift_drag_graph.gd" id="4_lift"]
+[ext_resource type="Script" uid="uid://cr66kva4teu8p" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/pitch_moments_graph.gd" id="5_pitch"]
+[ext_resource type="Script" uid="uid://cw6xg520yg1dw" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/sideslip_moments_graph.gd" id="6_sideslip"]
+[ext_resource type="Script" uid="uid://cifogk1ntoytu" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/roll_moments_graph.gd" id="7_roll"]
+[ext_resource type="Script" uid="uid://dqlsmtxhmdlt6" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/drag_polar_graph.gd" id="8_polar"]
+[ext_resource type="Script" uid="uid://dwtulwggahv6p" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/turn_performance_graph.gd" id="9_turn"]
+[ext_resource type="Script" uid="uid://d2bpw0hse8gpb" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/acceleration_graph.gd" id="10_accel"]
+[ext_resource type="Script" uid="uid://cey2wwtab5ps" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/altitude_charts.gd" id="11_altitude"]
+[ext_resource type="Script" uid="uid://den5p0p3hx2nn" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/response_graph.gd" id="12_response"]
+[ext_resource type="Script" uid="uid://5jlx24duud82" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/response_coupling_graph.gd" id="13_coupling"]
+[ext_resource type="Script" uid="uid://d0xaxvyv0dneh" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/response_deflection_graph.gd" id="14_deflection"]
+[ext_resource type="Script" uid="uid://cfbcns3i4s2x0" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/response_rate_graph.gd" id="15_rate"]
+[ext_resource type="Script" uid="uid://f6mmgvxk8j72" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/response_load_graph.gd" id="16_load"]
+[ext_resource type="Script" uid="uid://durayjfwwaf6" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/response_load_time_graph.gd" id="17_loadtime"]
+[ext_resource type="Script" uid="uid://csrfchcrqlhbo" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/response_capability_graph.gd" id="18_capability"]
+[ext_resource type="Script" uid="uid://4d0nn64fwbqf" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/pressure_row.gd" id="19_row"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_tabs"]
 
@@ -212,7 +228,7 @@ custom_minimum_size = Vector2(208, 240)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("4_lift")
 center_x_on_zero = true
 center_y_on_zero = true
 title = "CL / CD vs Alpha [deg]"
@@ -227,7 +243,7 @@ custom_minimum_size = Vector2(208, 240)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("5_pitch")
 title = "Pitch Moments"
 x_label = "Alpha [deg]"
 y_label = "Angular acceleration [rad/s²]"
@@ -240,7 +256,7 @@ custom_minimum_size = Vector2(208, 240)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("7_roll")
 title = "Roll Moments"
 x_label = "Roll [deg]"
 y_label = "Angular acceleration [rad/s²]"
@@ -253,7 +269,7 @@ custom_minimum_size = Vector2(208, 240)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("6_sideslip")
 title = "Sideslip Moments"
 x_label = "Sideslip [deg]"
 y_label = "Angular acceleration [rad/s²]"
@@ -266,7 +282,7 @@ custom_minimum_size = Vector2(208, 240)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("8_polar")
 show_axis_crossings = false
 show_curve_extrema = false
 show_curve_intersections = false
@@ -516,7 +532,7 @@ custom_minimum_size = Vector2(208, 240)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("12_response")
 show_axis_crossings = false
 show_curve_extrema = false
 show_curve_intersections = false
@@ -532,7 +548,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("13_coupling")
 show_axis_crossings = false
 show_curve_extrema = false
 show_curve_intersections = false
@@ -550,7 +566,7 @@ custom_minimum_size = Vector2(208, 240)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("14_deflection")
 show_axis_crossings = false
 show_curve_extrema = false
 show_curve_intersections = false
@@ -568,7 +584,7 @@ custom_minimum_size = Vector2(208, 240)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("15_rate")
 show_axis_crossings = false
 show_curve_extrema = false
 show_curve_intersections = false
@@ -586,7 +602,7 @@ custom_minimum_size = Vector2(208, 240)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("16_load")
 show_legend = false
 show_axis_crossings = false
 show_curve_extrema = false
@@ -604,7 +620,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("18_capability")
 show_legend = false
 show_axis_crossings = false
 show_curve_extrema = false
@@ -669,7 +685,7 @@ metadata/_custom_type_script = "uid://fpja68jul0t3"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("17_loadtime")
 show_legend = false
 show_axis_crossings = false
 show_curve_extrema = false
@@ -692,6 +708,7 @@ vertical_scroll_mode = 0
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 2
+script = ExtResource("19_row")
 
 [node name="PressureCell" type="VBoxContainer" parent="Panel/Tabs/Control Response/Content/Scroll/Charts/PressureScroll/PressureCharts" unique_id=380141864]
 unique_name_in_owner = true
@@ -902,7 +919,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 388.8)
 layout_mode = 2
 size_flags_horizontal = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("9_turn")
 show_legend = false
 show_axis_crossings = false
 show_curve_extrema = false
@@ -931,7 +948,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(208, 240)
 layout_mode = 2
 size_flags_horizontal = 3
-script = ExtResource("2_1ggli")
+script = ExtResource("10_accel")
 show_legend = false
 show_axis_crossings = false
 show_curve_extrema = false
@@ -1013,6 +1030,7 @@ size_flags_horizontal = 3
 theme_override_constants/h_separation = 2
 theme_override_constants/v_separation = 2
 columns = 2
+script = ExtResource("11_altitude")
 
 [node name="SpeedAltitudeGraph" type="PanelContainer" parent="Panel/Tabs/Altitude/Content/Scroll/AltitudeGrid" unique_id=1557893604]
 unique_name_in_owner = true
@@ -1166,7 +1184,7 @@ frames = Array[Texture2D]([SubResource("DPITexture_1ggli"), SubResource("DPIText
 [connection signal="value_changed" from="Panel/Tabs/Static Analysis/ScrollContent/Conditions/PointsField/SweepDatapoints" to="." method="_on_sweep_datapoints_value_changed"]
 [connection signal="pressed" from="Panel/Tabs/Static Analysis/ScrollContent/Conditions/Recalculate" to="." method="_on_recalculate_button_pressed"]
 [connection signal="pressed" from="Panel/Tabs/Control Response/Content/Conditions/ResponseRun" to="." method="_on_response_run_pressed"]
-[connection signal="pressed" from="Panel/Tabs/Control Response/Content/Conditions/ResponseCurve" to="." method="_on_response_curve_pressed"]
+[connection signal="pressed" from="Panel/Tabs/Control Response/Content/Conditions/ResponseCurve" to="Panel/Tabs/Control Response/Content/Scroll/Charts/ResponseGrid/ResponseEffectivenessGraph" method="_on_response_curve_pressed"]
 [connection signal="value_changed" from="Panel/Tabs/Performance/Content/Conditions/AltitudeField/TurnAltitude" to="." method="_on_altitude_value_changed"]
 [connection signal="value_changed" from="Panel/Tabs/Performance/Content/Conditions/LoadLimitField/LoadLimit" to="." method="_on_load_limit_value_changed"]
 [connection signal="value_changed" from="Panel/Tabs/Performance/Content/Conditions/TurnPointsField/TurnPoints" to="." method="_on_turn_datapoints_value_changed"]

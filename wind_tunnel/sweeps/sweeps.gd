@@ -784,6 +784,14 @@ static func no_turn() -> TurnPoint:
 
 #arithmetic
 
+#the moments a sweep reports turned into the angular acceleration each one would produce, so the same reading
+#means the same thing on every aircraft instead of running to millions of newton meters on the heavy ones
+static func angular_acceleration(moments : PackedVector2Array, inertia : float) -> PackedVector2Array:
+	var accelerated := PackedVector2Array()
+	for moment : Vector2 in moments:
+		accelerated.append(Vector2(moment.x, moment.y / inertia))
+	return accelerated
+
 #the turn rate a level turn at this load factor comes to at this speed, in degrees per second
 static func turn_rate(load : float, speed : float) -> float:
 	if load <= 1.0 or speed <= 0.0: return 0.0

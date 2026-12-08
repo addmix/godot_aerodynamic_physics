@@ -126,6 +126,8 @@ void AeroBody3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "linear_acceleration", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "", "get_linear_acceleration");
 	ClassDB::bind_method(D_METHOD("get_angular_acceleration"), &AeroBody3D::get_angular_acceleration);
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "angular_acceleration", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "", "get_angular_acceleration");
+	ClassDB::bind_method(D_METHOD("get_g_force"), &AeroBody3D::get_g_force);
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "g_force", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "", "get_g_force");
 	ClassDB::bind_method(D_METHOD("get_last_linear_velocity"), &AeroBody3D::get_last_linear_velocity);
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "last_linear_velocity", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "", "get_last_linear_velocity");
 	ClassDB::bind_method(D_METHOD("get_last_angular_velocity"), &AeroBody3D::get_last_angular_velocity);
@@ -388,6 +390,7 @@ void AeroBody3D::integrate_forces(PhysicsDirectBodyState3D *body_state) {
 	//TODO - should this be done every substep?
 	linear_acceleration = (body_state->get_linear_velocity() - last_linear_velocity) / body_state->get_step();
 	angular_acceleration = (body_state->get_angular_velocity() - last_angular_velocity) / body_state->get_step();
+	g_force = linear_acceleration - current_gravity;
 	
 	uncommitted_last_linear_velocity = body_state->get_linear_velocity();
 	uncommitted_last_angular_velocity = body_state->get_angular_velocity();
@@ -549,6 +552,9 @@ PackedVector3Array AeroBody3D::calculate_forces_manual(const Transform3D &p_tran
 		current_torque = Vector3();
 	}
 	
+	if (get_mass() > 0.0) g_force = force_and_torque.force / get_mass();
+	else g_force = Vector3();
+	
 	return PackedVector3Array({ force_and_torque.force, force_and_torque.torque });
 }
 void AeroBody3D::_update_transform_substep(double substep_delta) {
@@ -684,6 +690,7 @@ Vector3 AeroBody3D::get_linear_velocity_substep() const { return linear_velocity
 Vector3 AeroBody3D::get_angular_velocity_substep() const { return angular_velocity_substep; }
 Vector3 AeroBody3D::get_linear_acceleration() const {return linear_acceleration;}
 Vector3 AeroBody3D::get_angular_acceleration() const {return angular_acceleration;}
+Vector3 AeroBody3D::get_g_force() const {return g_force;}
 Vector3 AeroBody3D::get_current_force() const {return current_force;}
 Vector3 AeroBody3D::get_current_torque() const {return current_torque;}
 Vector3 AeroBody3D::get_current_gravity() const {return current_gravity;}

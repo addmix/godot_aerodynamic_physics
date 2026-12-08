@@ -25,7 +25,7 @@ Wind:%-.1fm/s
 		String.num(aero_body.altitude, 0) if sign(aero_body.altitude) == -1 else \" \" + String.num(aero_body.altitude, 0), #global_position.y
 		aero_body.mach, 
 		rad_to_deg(aero_body.angle_of_attack),
-		((aero_body.linear_acceleration - aero_body.current_gravity) * aero_body.global_basis).y / 9.81,
+		aero_body.g_force.dot(aero_body.global_basis.y) / 9.81,
 		aero_body.wind.length()
 	]
 	#this is using format strings: https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_format_string.html

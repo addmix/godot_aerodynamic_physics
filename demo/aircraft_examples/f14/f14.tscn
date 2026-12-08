@@ -74,6 +74,7 @@ script = ExtResource("3_qedox")
 p = 3.0
 i = 20.0
 d = 0.1
+clamp_integral = true
 min_integral = -0.1
 max_integral = 0.1
 metadata/_custom_type_script = "uid://b4xqlunpiyivk"
@@ -457,9 +458,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7718917690168494, 0)
 collision_layer = 16385
 mass = 27500.0
 physics_material_override = SubResource("PhysicsMaterial_3wjhu")
-center_of_mass = Vector3(0, -0.1999999999999993, 2.7300000000000004)
+center_of_mass = Vector3(0, -0.14000000000000057, 2.3000000000000007)
 can_sleep = false
-linear_velocity = Vector3(0, 0, -220)
 
 [node name="Fueslage" parent="." index="1" unique_id=606266740]
 script = SubResource("GDScript_yuw0c")

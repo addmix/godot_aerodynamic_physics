@@ -368,7 +368,11 @@ func flight_assist(delta : float) -> void:
 		var load_error : float = maxf(0.0, requested_load - felt_load)
 		var commanded_load : float = requested_load + load_feedback * load_error
 		
-		pitch_rate = clampf((commanded_load + zero_effort_g_force) * 9.81 / air_speed, -angular_rates.x, angular_rates.x)
+		#the load's demand is a turn rate, and a speed the aircraft does not have is no divisor for one: the floor keeps a
+		#body resting on its wheels, where the load it feels is the ground's and the demand next to nothing, from the
+		#division turning that nothing into the maximum every frame
+		var rate_speed := maxf(air_speed, min_accounted_airspeed)
+		pitch_rate = clampf((commanded_load + zero_effort_g_force) * 9.81 / rate_speed, -angular_rates.x, angular_rates.x)
 	#g limit
 	
 	angular_rate_error = Vector3(pitch_rate, angular_rates.y * control_input.y, angular_rates.z * control_input.z) - local_angular_velocity

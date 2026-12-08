@@ -104,6 +104,7 @@ private:
 	Vector3 uncommitted_last_angular_velocity = Vector3(0, 0, 0);
 	Vector3 linear_acceleration = Vector3(0, 0, 0);
 	Vector3 angular_acceleration = Vector3(0, 0, 0);
+	Vector3 g_force = Vector3(0, 0, 0);
 	Vector3 linear_velocity_substep = Vector3(0, 0, 0);
 	Vector3 angular_velocity_substep = Vector3(0, 0, 0);
 	
@@ -220,6 +221,7 @@ public:
 	Vector3 get_angular_velocity_substep() const;
 	Vector3 get_linear_acceleration() const;
 	Vector3 get_angular_acceleration() const;
+	Vector3 get_g_force() const;
 	
 	Vector3 get_current_force() const;
 	Vector3 get_current_torque() const;

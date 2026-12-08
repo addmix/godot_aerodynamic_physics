@@ -157,7 +157,6 @@ static func simulate_step_response(body : AeroBody3D, component : AeroControlCom
 	var basis := Basis(Vector3.RIGHT, deg_to_rad(pitch))
 	var transform := Transform3D(basis, Vector3(0, altitude, 0))
 	var inverse_basis := basis.inverse()
-	var up := basis.y
 	var velocity := Vector3(0, 0, -speed)
 	var rate := Vector3.ZERO
 	var mass := body.mass
@@ -208,8 +207,8 @@ static func simulate_step_response(body : AeroBody3D, component : AeroControlCom
 		trace.commanded_rate.append(assist.angular_rate_error[index] + assist.local_angular_velocity[index])
 		trace.achieved_rate.append(rate[index])
 		trace.command.append(assist.control_command[index])
-		#the felt load is the airframe's force along its own up over the weight
-		trace.load.append(reading[0].dot(up) / (mass * 9.81))
+		#the load the airframe feels, in g, as the body works it out: the force it was handed over its mass, along its own up
+		trace.load.append(body.g_force.dot(basis.y) / 9.81)
 
 		#the parts the command was built from, each scaled the way the assist scales the whole of it, so a graph can say which of
 		#them asked for what. the g and AoA limiters come after this, so a command they clip sits below the sum of the parts

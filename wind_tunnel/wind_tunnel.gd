@@ -1,8 +1,10 @@
 @tool
 extends Control
-##The wind tunnel dock: the panels, the settings they are flown at, and the routing that decides which aircraft is being
-##looked at. the sweeps live in aircraft_sweeps.gd, and are flown on a worker thread against a copy of the aircraft so the
-##editor is left free while they run.
+class_name WindTunnelDock
+##The wind tunnel dock: the panels, the settings they are flown at, and the routing that decides which aircraft
+##is being looked at. the tests live in the sweeps/ folder and are flown on a worker thread by sweep_worker.gd
+##against a copy of the aircraft, so the editor is left free while they run. what each test answers is a typed
+##result, and the dock only draws what those hold.
 
 #the color each curve is drawn in, in the order the sweeps reach for them
 const CURVE_COLORS := [
@@ -11,10 +13,8 @@ const CURVE_COLORS := [
 ]
 #what a field says when there is nothing to report
 const NO_DATA := "n/a"
-#the sweeps themselves, which the dock runs on a worker thread
-const AircraftSweeps = preload("res://addons/godot_aerodynamic_physics/wind_tunnel/aircraft_sweeps.gd")
-#the measurement the control response tab flies, a step of one axis recorded frame by frame
-const ControlResponse = preload("res://addons/godot_aerodynamic_physics/wind_tunnel/control_response.gd")
+#the copy of the aircraft and the worker thread the tests are flown by
+const SweepWorker = preload("res://addons/godot_aerodynamic_physics/wind_tunnel/sweep_worker.gd")
 #the air the sweeps fall back to while the atmosphere tables have nothing to say
 const SEA_LEVEL_DENSITY := 1.225
 const SEA_LEVEL_PRESSURE := 101325.0
@@ -118,6 +118,10 @@ func pull_load_limit() -> void:
 #virtuals
 
 func _ready() -> void:
+	#the copy of the aircraft the tests fly lives in a viewport of the worker's own: it is in a tree, so it
+	#initializes exactly as it does in a scene, but it never draws and its world is its own
+	worker = SweepWorker.new(self)
+
 	resized.connect(fit_graph_columns)
 	fit_graph_columns()
 	
@@ -130,13 +134,6 @@ func _ready() -> void:
 	%TurnPoints.value = turn_datapoints
 	%AltitudeSteps.value = altitude_steps
 	%AltitudeSamples.value = altitude_datapoints
-	
-	#the sweeps' copy of the aircraft lives in a viewport of its own: it is in a tree, so it initializes exactly as it does in a
-	#scene, but it never draws and its world is its own
-	simulation_view = SubViewport.new()
-	simulation_view.own_world_3d = true
-	simulation_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(simulation_view)
 	
 	#a tab that was not being looked at is flown when it is opened, and a dock that was closed catches up when it reopens
 	%Tabs.tab_changed.connect(queue_recalculate.unbind(1))
@@ -167,42 +164,22 @@ func _ready() -> void:
 
 func _process(_delta : float) -> void:
 	#a finished sweep is taken the moment it lands
-	if worker_task != -1:
-		if WorkerThreadPool.is_task_completed(worker_task):
-			WorkerThreadPool.wait_for_task_completion(worker_task)
-			worker_task = -1
+	if worker.is_running():
+		if worker.poll():
 			finish_sweeps()
 			set_busy(false)
-		else:
+		elif not busy_sheet.visible:
 			#a sweep that is still flying after a moment is worth showing: the sheet comes up late so a quick one never flashes it
-			if not busy_sheet.visible:
-				if Time.get_ticks_msec() - busy_since_msec < BUSY_SHEET_DELAY: return
-				set_busy(true)
+			if Time.get_ticks_msec() - busy_since_msec >= BUSY_SHEET_DELAY: set_busy(true)
 	
 	#the response tab keeps itself current: a recalculation asked for by an edit is dropped while that edit's tests are still
 	#settling, so one is asked for again once they have
-	if response_stale and worker_task == -1 and aerobody and is_visible_in_tree() and %Tabs.current_tab == RESPONSE_TAB:
+	if response_stale and not worker.is_running() and aerobody and is_visible_in_tree() and %Tabs.current_tab == RESPONSE_TAB:
 		if Time.get_ticks_msec() - response_asked_msec >= RESPONSE_SETTLE_MSEC: queue_recalculate()
-
-#whether a part is carried by something that turns, which places it itself, so the copy leaves it where it was put
-func is_turned_part(influencer : AeroInfluencer3D, copy : AeroBody3D) -> bool:
-	var node : Node = influencer.get_parent()
-	while node and node != copy:
-		if node is AeroMover3D: return true
-		node = node.get_parent()
-	
-	return false
 
 #the worker is holding the copy while the dock is going away, so it is waited for rather than left reading freed nodes
 func _exit_tree() -> void:
-	if worker_task == -1: return
-	WorkerThreadPool.wait_for_task_completion(worker_task)
-	worker_task = -1
-	if worker_copy:
-		simulation_view.remove_child(worker_copy)
-		worker_copy.queue_free()
-		worker_copy = null
-	worker_sweeps = null
+	worker.wait_and_free()
 
 #editor
 
@@ -397,24 +374,16 @@ func _on_undo_redo() -> void:
 	swept_model = model
 	queue_flight_model_changed()
 
-#the sweep in flight, and the copy of the aircraft the worker flies it against. the dock touches none of these until the
-#task is done, and the thread touches nothing else
-var worker_task := -1
-var worker_copy : AeroBody3D
-var worker_sweeps : AircraftSweeps
-var worker_results := {}
-var worker_runs_static := false
-var worker_runs_turn := false
-var worker_runs_altitude := false
-var worker_runs_response := false
+#the sweeps in flight, and the copy of the aircraft the worker flies them against. the dock touches none of the copy until
+#the run has landed, and the thread touches nothing of the dock but the conditions it was handed
+var worker : SweepWorker
+#set when a change arrived while a sweep was in flight, so the next one is asked for as soon as it lands
 var worker_dirty := false
 
 #the sheet drawn over the dock while the sweeps are flying, so it is clear the numbers are being worked out and that the
 #settings under it are not to be touched until they land. the root stacks it over the panel, so it fills the dock wherever
 #the editor moves the dock to
 @onready var busy_sheet : ColorRect = %BusySheet
-#where the copy of the aircraft the worker flies is put
-var simulation_view : SubViewport
 
 #raises or drops the sheet, which also swallows the clicks that would change the settings under it, and fades what is under it
 #toward the panel behind it: nothing is laid over the page, so its gray is untouched and the charts are what recede into it
@@ -443,172 +412,81 @@ func recalculate() -> void:
 	if not sweep_static and not sweep_turn and not sweep_altitude and not sweep_response: return
 	
 	#a sweep already in flight is left to finish rather than interrupted, and flown again as soon as it lands
-	if worker_task != -1:
+	if worker.is_running():
 		worker_dirty = true
 		return
 	
 	start_sweeps(sweep_static, sweep_turn, sweep_altitude, sweep_response)
 
-#deep-copies the aircraft for the worker to fly, so the sweeps never touch the nodes being edited. the copy goes into a
-#viewport of its own, so it enters a tree and initializes like any aircraft, and is then taken out of the frame's way: it does
-#not process, show or collide with anything
-func start_sweeps(sweep_static : bool, sweep_turn : bool, sweep_altitude : bool, sweep_response : bool) -> void:
+#the conditions of one run, read from the dock's own fields on the main thread, handed to the worker, and written
+#back across the boundary by nothing
+func start_sweeps(runs_static : bool, runs_turn : bool, runs_altitude : bool, runs_response : bool) -> void:
 	#what the sweeps are about to fly is kept, so an undo or a redo can be told apart from one that changed nothing
 	swept_model = flight_model_fingerprint()
 	
-	worker_copy = copy_aircraft()
-	#a sweep works its forces out for itself rather than flying the copy frame by frame, so the copy is taken out of the frame's
-	#way: it does not process, show or collide with anything
-	worker_copy.process_mode = Node.PROCESS_MODE_DISABLED
-	
-	#the nodes the sweeps reach into are gathered here, on the main thread: a thread may not search the scene itself. the
-	#thrusters are the influencers that also carry a throttle, so the one search covers both
-	var influencers : Array[AeroInfluencer3D] = []
-	var thrusters : Array[AeroThruster3D] = []
-	for node : Node in worker_copy.find_children("*", "AeroInfluencer3D", true, false):
-		var influencer := node as AeroInfluencer3D
-		influencers.append(influencer)
-		if influencer is AeroThruster3D: thrusters.append(influencer)
-	
-	#the copy is only ever read by the worker, where a signal can neither be inspected nor emitted: its parts are silenced so the
-	#sweeps' surface moves and propeller phasing do not announce a flight model change to listeners that are not there
-	for influencer : AeroInfluencer3D in influencers: influencer.suppress_flight_model_changed = true
-	
-	worker_sweeps = AircraftSweeps.new()
-	worker_sweeps.body = worker_copy
-	worker_sweeps.influencers = influencers
-	worker_sweeps.thrusters = thrusters
-	worker_sweeps.control = control_component(worker_copy)
-	#the inertia is read here, where the physics server answers at once: a worker asking for it waits about a second a call
-	worker_sweeps.inertia = worker_copy.get_moment_of_inertia()
-	worker_sweeps.test_speed = test_speed
-	worker_sweeps.sweep_datapoints = sweep_datapoints
-	worker_sweeps.reference_area = reference_area
-	worker_sweeps.reference_span = reference_span
-	worker_sweeps.reference_chord = reference_chord
-	worker_sweeps.altitude = altitude
-	worker_sweeps.density = density_at(altitude)
-	worker_sweeps.pressure = pressure_at(altitude)
-	worker_sweeps.sound_speed = sound_speed_at(altitude)
-	worker_sweeps.load_limit = load_limit
-	worker_sweeps.turn_datapoints = turn_datapoints
-	worker_sweeps.altitude_datapoints = altitude_datapoints
-	worker_sweeps.response_axis = response_axis()
-	worker_sweeps.response_speed = %ResponseSpeed.value
-	worker_sweeps.response_pressures = roundi(%ResponsePressures.value)
-	worker_sweeps.response_skip_lowest = roundi(%ResponseSkipLowest.value)
-	worker_sweeps.response_seconds = RESPONSE_SECONDS
-	
-	#the speed envelope is flown over a ladder of altitudes, so the air at each of them goes with the sweep
-	for index : int in altitude_steps:
-		var height : float = remap(index, 0, altitude_steps - 1, AircraftSweeps.ENVELOPE_ALTITUDE_FLOOR, AircraftSweeps.ENVELOPE_ALTITUDE_CEILING)
-		worker_sweeps.altitudes.append(height)
-		worker_sweeps.altitude_densities.append(density_at(height))
-		worker_sweeps.altitude_pressures.append(pressure_at(height))
-		worker_sweeps.altitude_sound_speeds.append(sound_speed_at(height))
+	var conditions := SweepWorker.Conditions.new()
+	conditions.runs_static = runs_static
+	conditions.runs_turn = runs_turn
+	conditions.runs_altitude = runs_altitude
+	conditions.runs_response = runs_response
+	conditions.test_speed = test_speed
+	conditions.sweep_points = sweep_datapoints
+	conditions.reference = TestAirframe.ReferenceDimensions.new()
+	conditions.reference.area = reference_area
+	conditions.reference.span = reference_span
+	conditions.reference.chord = reference_chord
+	conditions.altitude = altitude
+	conditions.density = density_at(altitude)
+	conditions.pressure = pressure_at(altitude)
+	conditions.sound_speed = sound_speed_at(altitude)
+	conditions.load_limit = load_limit
+	conditions.turn_points = turn_datapoints
+	conditions.altitude_points = altitude_datapoints
+	conditions.ladder = altitude_ladder()
+	conditions.response_axis = response_axis()
+	conditions.response_speed = %ResponseSpeed.value
+	conditions.response_pressures = roundi(%ResponsePressures.value)
+	conditions.response_skip_lowest = roundi(%ResponseSkipLowest.value)
+	conditions.response_seconds = RESPONSE_SECONDS
 	
 	#the sweeps are marked fresh as they are handed over, so an edit arriving mid-flight marks them stale again
-	if sweep_static: static_stale = false
-	if sweep_turn: turn_performance_stale = false
-	if sweep_altitude: altitude_stale = false
-	if sweep_response: response_stale = false
-	worker_runs_static = sweep_static
-	worker_runs_turn = sweep_turn
-	worker_runs_altitude = sweep_altitude
-	worker_runs_response = sweep_response
-	worker_results = {}
-	worker_task = WorkerThreadPool.add_task(run_sweeps, false, "wind tunnel sweeps")
+	if runs_static: static_stale = false
+	if runs_turn: turn_performance_stale = false
+	if runs_altitude: altitude_stale = false
+	if runs_response: response_stale = false
+
+	worker.begin(aerobody, conditions)
 	busy_since_msec = Time.get_ticks_msec()
 
-#the worker thread: flies the sweeps against the copy and leaves the results where the dock picks them up
-func run_sweeps() -> void:
-	var results := {}
-	if worker_runs_static: results["static"] = worker_sweeps.static_analysis()
-	if worker_runs_turn: results["turn"] = worker_sweeps.turn_performance()
-	if worker_runs_altitude: results["altitude"] = worker_sweeps.altitude_sweep()
-	if worker_runs_response: results["response"] = worker_sweeps.control_response()
-	worker_results = results
+#the altitude ladder the speed envelope is flown over, with the air at each of its rungs
+func altitude_ladder() -> AeroAltitudeSweeps.AltitudeLadder:
+	var ladder := AeroAltitudeSweeps.AltitudeLadder.new()
+	for index : int in altitude_steps:
+		var height : float = remap(index, 0, altitude_steps - 1,
+			AeroAltitudeSweeps.ENVELOPE_ALTITUDE_FLOOR, AeroAltitudeSweeps.ENVELOPE_ALTITUDE_CEILING)
+		ladder.altitudes.append(height)
+		ladder.densities.append(density_at(height))
+		ladder.pressures.append(pressure_at(height))
+		ladder.sound_speeds.append(sound_speed_at(height))
+	return ladder
 
-#takes the results of a finished sweep and puts the copy away, on the main thread
+#takes the results of a finished run, on the main thread, and puts the copy away
 func finish_sweeps() -> void:
-	var results := worker_results
-	worker_results = {}
+	var results := worker.take_results()
 	
 	#the copy measured the dimensions if they were not set by hand, and the panel reports the ones it came to
-	reference_area = worker_sweeps.reference_area
-	reference_span = worker_sweeps.reference_span
-	reference_chord = worker_sweeps.reference_chord
-	
-	simulation_view.remove_child(worker_copy)
-	worker_copy.queue_free()
-	worker_copy = null
-	worker_sweeps = null
-	
-	if results.has("static"): draw_static_analysis(results["static"])
-	if results.has("turn"): draw_turn_performance(results["turn"])
-	if results.has("altitude"): draw_altitude_sweep(results["altitude"])
-	if results.has("response"): draw_control_response(results["response"])
+	if results.static_analysis:
+		reference_area = results.static_analysis.reference.area
+		reference_span = results.static_analysis.reference.span
+		reference_chord = results.static_analysis.reference.chord
+		draw_static_analysis(results.static_analysis)
+	if results.turn_chart: draw_turn_performance(results.turn_chart)
+	if results.altitude_sweep: draw_altitude_sweep(results.altitude_sweep)
+	if results.response: draw_control_response(results.response)
 	
 	if worker_dirty:
 		worker_dirty = false
 		queue_recalculate()
-
-#a copy of the aircraft for a run to fly against, so the nodes being edited are never touched. it goes into the dock's own
-#viewport, so it enters a tree and initializes like any aircraft, and it keeps its script instances: a deep duplicate would
-#instantiate them and the copied nodes would come out without their behavior
-func copy_aircraft() -> AeroBody3D:
-	var copy : AeroBody3D = aerobody.duplicate()
-	
-	#a run flies the copy at the attitude it is given, so it is put at the origin facing forward before it enters the tree
-	copy.transform = Transform3D()
-	copy.linear_velocity = Vector3.ZERO
-	copy.angular_velocity = Vector3.ZERO
-	copy.visible = false
-	copy.collision_layer = 0
-	copy.collision_mask = 0
-	
-	#the pose each part was authored with is the one the aircraft being copied remembers: a part's default pose is settled as it
-	#enters the tree, so a copied part would take the pose it was copied at for its own, which for an aircraft that has been flying
-	#is a deflected one. the poses are put back once the copy is in the tree, because a part settles its own state as it enters
-	var authored_poses := {}
-	for node : Node in aerobody.find_children("*", "AeroInfluencer3D", true, false):
-		var influencer := node as AeroInfluencer3D
-		if influencer.actuation_config == null or is_turned_part(influencer, aerobody): continue
-		authored_poses[aerobody.get_path_to(influencer)] = influencer.default_transform
-	
-	simulation_view.add_child(copy)
-	
-	for path : NodePath in authored_poses:
-		var part := copy.get_node_or_null(path) as AeroInfluencer3D
-		if part: part.transform = authored_poses[path]
-	
-	#the copy takes its own copy of everything a run drives. the editor leaves these resources shared with the aircraft in the
-	#scene, so a run opening the throttle would be flying the aircraft being edited as well, and its preview would hand the change
-	#back as an edit of the model, which starts a sweep over again
-	for node : Node in copy.find_children("*", "AeroControlComponent", true, false):
-		var component := node as AeroControlComponent
-		if component.control_config: component.control_config = component.control_config.duplicate(true)
-		if component.flight_assist: component.flight_assist = component.flight_assist.duplicate(true)
-	
-	for node : Node in copy.find_children("*", "AeroInfluencer3D", true, false):
-		var influencer := node as AeroInfluencer3D
-		if influencer.actuation_config:
-			influencer.actuation_config = influencer.actuation_config.duplicate(true)
-		if influencer is AeroThruster3D and influencer.throttle_control_config:
-			influencer.throttle_control_config = influencer.throttle_control_config.duplicate(true)
-		if influencer is AeroPropeller3D and influencer.propeller_speed_control_config:
-			influencer.propeller_speed_control_config = influencer.propeller_speed_control_config.duplicate(true)
-		if influencer is AeroCyclicPropeller3D and influencer.cyclic_control_config:
-			influencer.cyclic_control_config = influencer.cyclic_control_config.duplicate(true)
-	
-	return copy
-
-#the control component of an aircraft, which is the only one the flight assist and the controls are read from
-func control_component(body : AeroBody3D) -> AeroControlComponent:
-	for child : Node in body.get_children():
-		if child is AeroControlComponent: return child
-	
-	return null
 
 #the air the sweeps are flown in, asked for at the declared altitude or at any height the speed envelope is flown through. it
 #comes from the atmosphere tables, and nothing about where the aircraft sits in the scene goes into it
@@ -647,7 +525,7 @@ var response_asked_msec := 0
 const LIMIT_CURVE_MARGIN := 0.9
 
 #the last response result the worker handed over, which the limit curve is written from
-var response_result := {}
+var response_result : ControlResponse.ResponseResult = null
 
 #the button flies the tests without waiting for the edits to settle
 func _on_response_run_pressed() -> void:
@@ -658,9 +536,9 @@ func _on_response_run_pressed() -> void:
 #writes the ceiling the response tests measured into the aircraft's flight assist as its limit curve, a tenth under the wing's own
 #line, so the limiter never asks for a pull the airframe cannot hold and the integral has nothing to wind up on
 func _on_response_curve_pressed() -> void:
-	var fit : Dictionary = response_result.get("load_fit", {})
-	var component : AeroControlComponent = control_component(aerobody) if aerobody else null
-	if fit.is_empty() or not component or not component.flight_assist:
+	var fit : ControlResponse.LoadFit = response_result.load_fit if response_result else null
+	var component : AeroControlComponent = TestAirframe.control_component(aerobody) if aerobody else null
+	if fit == null or not component or not component.flight_assist:
 		%ResponseResult.text = "The curve is written from the ceiling the response tests measure, so fly them first."
 		return
 	
@@ -727,7 +605,7 @@ func clear_step_graphs() -> void:
 
 #the control response the worker flew: the airframe's own answer, the step at the chosen speed, the row across the regime, and
 #the error chart that compares it
-func draw_control_response(result : Dictionary) -> void:
+func draw_control_response(result : ControlResponse.ResponseResult) -> void:
 	response_result = result
 	
 	#an aircraft with no control component has nothing to measure at all
@@ -987,9 +865,8 @@ var negative_power_width := 0.8
 var negative_power_fade := 0.35
 
 #the static analysis: the coefficient curves, the moment curves, the drag polar and the numbers under them
-func draw_static_analysis(results : Dictionary) -> void:
-	var alpha : Dictionary = results.alpha
-	var beta : Dictionary = results.beta
+func draw_static_analysis(result : AeroSweeps.StaticAnalysis) -> void:
+	var alpha : AeroSweeps.AlphaSweep = result.alpha
 	var inertia := get_body_inertia()
 	
 	%LiftDragGraph.clear_curves()
@@ -1005,18 +882,19 @@ func draw_static_analysis(results : Dictionary) -> void:
 	%PitchMomentsGraph.add_curve(angular_acceleration(alpha.yaw, inertia.y), CURVE_COLORS[1], "My (yaw)")
 	%PitchMomentsGraph.add_curve(angular_acceleration(alpha.roll, inertia.z), CURVE_COLORS[2], "Mz (roll)")
 	
+	var beta : AeroSweeps.BetaSweep = result.beta
 	%SideslipMomentsGraph.clear_curves()
 	%SideslipMomentsGraph.add_curve(angular_acceleration(beta.pitch, inertia.x), CURVE_COLORS[0], "Mx (pitch)")
 	%SideslipMomentsGraph.add_curve(angular_acceleration(beta.yaw, inertia.y), CURVE_COLORS[1], "My (yaw)")
 	%SideslipMomentsGraph.add_curve(angular_acceleration(beta.roll, inertia.z), CURVE_COLORS[2], "Mz (roll)")
 	
 	%RollMomentsGraph.clear_curves()
-	%RollMomentsGraph.add_curve(angular_acceleration(results.roll.moment, inertia.z), CURVE_COLORS[2], "Mz (roll)")
+	%RollMomentsGraph.add_curve(angular_acceleration(result.roll.moment, inertia.z), CURVE_COLORS[2], "Mz (roll)")
 	
 	%PolarGraph.clear_curves()
 	%PolarGraph.add_curve(alpha.polar, CURVE_COLORS[2], "CL vs CD", alpha.polar_alphas)
 	
-	update_metrics(results.metrics)
+	update_metrics(result.metrics)
 
 #the inertia each axis turns against, which the body works out for itself: the engine's own numbers once it has stepped
 #physics, and the same sum over its collision shapes when it has not, which is the case in the editor
@@ -1032,7 +910,7 @@ func angular_acceleration(moments : PackedVector2Array, inertia : float) -> Pack
 	return accelerated
 
 #every field is blank until the number it is read off says otherwise
-func update_metrics(metrics : Dictionary) -> void:
+func update_metrics(metrics : AeroSweeps.StaticMetrics) -> void:
 	blank_labels([%SpeedValue, %PressureValue, %AreaValue, %SpanValue, %ChordValue, %LiftMaxValue, %RatioValue, %GlideValue, %SinkValue, %StiffnessValue, %MarginValue])
 	
 	%SpeedValue.text = "%.0f m/s" % test_speed
@@ -1055,14 +933,14 @@ func update_metrics(metrics : Dictionary) -> void:
 		%MarginValue.text = "%.1f %% chord" % metrics.margin
 
 #the turn performance chart: the families of lines, the names of each family, and the conditions the chart is flown at
-func draw_turn_performance(chart : Dictionary) -> void:
+func draw_turn_performance(chart : AeroTurnSweeps.TurnChart) -> void:
 	%TurnPerformanceGraph.clear_curves()
 	%TurnPerformanceGraph.clear_labels()
 	
 	var families : Array[Dictionary] = []
 	
 	#the turn radius lines go down first, so the families the chart is read for sit over them
-	for family : Dictionary in chart.radii:
+	for family : AeroTurnSweeps.RadiusLine in chart.radii:
 		var points : PackedVector2Array = family.points
 		var radius_line : AeroGraph.CurveData = %TurnPerformanceGraph.add_curve(points, Color(CURVE_COLORS[3], 0.7), "radius %d m" % roundi(family.radius))
 		%TurnPerformanceGraph.add_curve_label(radius_line, "%d m" % roundi(family.radius), label_position(points, radius_label_fraction))
@@ -1084,7 +962,7 @@ func draw_turn_performance(chart : Dictionary) -> void:
 	#the constant load factor lines, which are turns the aircraft can pull while it still has the lift for them. each one is
 	#named just to the left of where it starts on the lift limit, so the numbers step up the side of the chart. they are written
 	#before anything else, because that is the room nothing else is allowed to take
-	for family : Dictionary in chart.loads:
+	for family : AeroTurnSweeps.LoadLine in chart.loads:
 		if family.points.is_empty(): continue
 		
 		%TurnPerformanceGraph.add_curve(family.points, CURVE_COLORS[2], "load factor %s" % format_load(family.load))
@@ -1096,7 +974,7 @@ func draw_turn_performance(chart : Dictionary) -> void:
 	
 	#the constant excess power contours, which are the turns it can hold rather than fall out of. a contour that leaves the
 	#envelope and comes back is drawn as more than one line, and only the longest of its stretches carries the name
-	for family : Dictionary in chart.powers:
+	for family : AeroTurnSweeps.PowerContours in chart.powers:
 		var longest : int = longest_run(family.runs)
 		var level : float = family.level
 		for index : int in family.runs.size():
@@ -1128,19 +1006,19 @@ func draw_turn_performance(chart : Dictionary) -> void:
 	
 	#the numbers the strip reports are marked where they sit, so a reading is never far from its place on the chart. the held
 	#turn can sit on the fastest one, so its name is lifted clear of the first
-	var metrics : Dictionary = chart.get("metrics", {})
+	var metrics : AeroSweeps.TurnMetrics = chart.metrics
 	%TurnPerformanceGraph.clear_markers()
-	mark_turn_point(metrics.get("corner", {}), "Max turn rate", CURVE_COLORS[0], 0.0)
-	mark_turn_point(metrics.get("sustained", {}), "Sustained turn", CURVE_COLORS[1], turn_label_lift)
-	mark_turn_point(metrics.get("tightest", {}), "Min turn radius", CURVE_COLORS[2], 0.0)
+	mark_turn_point(metrics.corner, "Max turn rate", CURVE_COLORS[0], 0.0)
+	mark_turn_point(metrics.sustained, "Sustained turn", CURVE_COLORS[1], turn_label_lift)
+	mark_turn_point(metrics.tightest, "Min turn radius", CURVE_COLORS[2], 0.0)
 	
 	update_turn_metrics(metrics)
 	
 	#the speed the aircraft gains in level flight at each speed, charted below the turn chart: the line reaches nothing where the
 	#aircraft has no acceleration left to give, which is its top speed. the speed axis runs from a standstill to a round step past
 	#that speed, so the numbers along it read as round ones, and the line only starts where the aircraft first carries its weight
-	var acceleration : PackedVector2Array = chart.get("acceleration", PackedVector2Array())
-	var fastest : float = 0.0
+	var acceleration : PackedVector2Array = chart.acceleration
+	var fastest := 0.0
 	if not acceleration.is_empty(): fastest = acceleration[acceleration.size() - 1].x
 	
 	var reach : float = maxf(fastest * 1.05, 10.0)
@@ -1152,7 +1030,7 @@ func draw_turn_performance(chart : Dictionary) -> void:
 	%AccelerationGraph.lower_bound = Vector2(0.0, %AccelerationGraph.lower_bound.y)
 	%AccelerationGraph.upper_bound = Vector2(top, %AccelerationGraph.upper_bound.y)
 	
-	var takeoff : PackedVector2Array = chart.get("takeoff", PackedVector2Array())
+	var takeoff : PackedVector2Array = chart.takeoff
 	%AccelerationGraph.clear_curves()
 	%AccelerationGraph.add_curve(acceleration, CURVE_COLORS[1], "In flight")
 	%AccelerationGraph.add_curve(takeoff, CURVE_COLORS[3], "Take-off run")
@@ -1169,14 +1047,14 @@ func draw_turn_performance(chart : Dictionary) -> void:
 		liftoff_line.fill_axis = AeroGraph.Axis.X
 		liftoff_line.fill_color = Color(CURVE_COLORS[3], 0.18)
 		
-		var distance : float = chart.get("takeoff_distance", NAN)
+		var distance : float = chart.takeoff_distance
 		var run_name := "Take-off run" if is_nan(distance) else "Take-off run %.0f m" % distance
 		%AccelerationGraph.add_label(run_name, takeoff[takeoff.size() / 2], Vector2(1.0, 0.0))
 
 #one of the numbers under the chart, marked where it sits and named beside it, `lift` pixels clear of the line it sits on
-func mark_turn_point(point : Dictionary, name : String, color : Color, lift : float) -> void:
-	var rate : float = point.get("rate", NAN)
-	var mach : float = point.get("mach", NAN)
+func mark_turn_point(point : AeroSweeps.TurnPoint, name : String, color : Color, lift : float) -> void:
+	var rate : float = point.rate
+	var mach : float = point.mach
 	if is_nan(rate) or is_nan(mach): return
 	
 	var value := Vector2(mach, rate)
@@ -1291,8 +1169,7 @@ func draw_breakdown(graph : AeroGraph, trace : ControlResponse.Trace) -> void:
 		commands.append(requested_rates[index] + (trace.proportional[index] + trace.integral[index] + trace.derivative[index]) * gains[index])
 		delivered.append(trace.command[index] * gains[index])
 	
-	var ask : AeroGraph.CurveData = graph.add_curve(trace_points(log_times, commands, 1),
-		Color(CURVE_COLORS[4], 0.8), "Command")
+	graph.add_curve(trace_points(log_times, commands, 1), Color(CURVE_COLORS[4], 0.8), "Command")
 	var given : AeroGraph.CurveData = graph.add_curve(trace_points(log_times, delivered, 1),
 		Color(1, 1, 1, 0.85), "Delivered")
 	given.width = 2.0
@@ -1306,21 +1183,21 @@ func draw_breakdown(graph : AeroGraph, trace : ControlResponse.Trace) -> void:
 	achieved.fill_above_color = Color(CURVE_COLORS[1], 0.4)
 
 #the altitude tab: how the numbers that change with height come out, one chart per number
-func draw_altitude_sweep(sweep : Dictionary) -> void:
-	draw_altitude_curve(%SpeedAltitudeGraph, sweep.get("speed", PackedVector2Array()))
-	draw_altitude_curve(%ClimbAltitudeGraph, sweep.get("climb", PackedVector2Array()))
-	draw_altitude_curve(%TurnRateAltitudeGraph, sweep.get("turn_rate", PackedVector2Array()))
-	draw_altitude_curve(%SustainedAltitudeGraph, sweep.get("sustained", PackedVector2Array()))
-	draw_altitude_curve(%LoadAltitudeGraph, sweep.get("load", PackedVector2Array()))
-	draw_altitude_curve(%RadiusAltitudeGraph, sweep.get("radius", PackedVector2Array()))
+func draw_altitude_sweep(sweep : AeroAltitudeSweeps.AltitudeSweep) -> void:
+	draw_altitude_curve(%SpeedAltitudeGraph, sweep.speed)
+	draw_altitude_curve(%ClimbAltitudeGraph, sweep.climb)
+	draw_altitude_curve(%TurnRateAltitudeGraph, sweep.turn_rate)
+	draw_altitude_curve(%SustainedAltitudeGraph, sweep.sustained)
+	draw_altitude_curve(%LoadAltitudeGraph, sweep.load)
+	draw_altitude_curve(%RadiusAltitudeGraph, sweep.radius)
 	
 	#the height the aircraft stops climbing at is ruled across the climb chart, where the curve runs out of rate to climb with
-	var climb : PackedVector2Array = sweep.get("climb", PackedVector2Array())
+	var climb : PackedVector2Array = sweep.climb
 	%ClimbAltitudeGraph.clear_rules()
 	%ClimbAltitudeGraph.clear_labels()
 	if climb.is_empty(): return
 	
-	var ceiling : float = sweep.get("ceiling", NAN)
+	var ceiling : float = sweep.ceiling
 	var shown : Rect2 = %ClimbAltitudeGraph.visible_bounds()
 	
 	#if it is still climbing at the top of the sweep it reaches higher than the tab goes, which is said rather than left out
@@ -1337,28 +1214,26 @@ func draw_altitude_curve(graph : AeroGraph, points : PackedVector2Array) -> void
 	graph.add_curve(points, CURVE_COLORS[1], graph.title)
 
 #the numbers under the chart, blank until the sweep says otherwise
-func update_turn_metrics(metrics : Dictionary) -> void:
+func update_turn_metrics(metrics : AeroSweeps.TurnMetrics) -> void:
 	blank_labels([%CornerValue, %CornerRateValue, %SustainedValue, %SustainedRateValue, %RadiusValue, %TopSpeedValue, %ThrustWeightValue])
 	
-	var corner : Dictionary = metrics.get("corner", {})
-	if not corner.is_empty() and not is_nan(corner.speed):
+	var corner := metrics.corner
+	if not is_nan(corner.speed):
 		%CornerValue.text = "M %.2f, %.0f m/s, %.1f g" % [corner.mach, corner.speed, corner.load]
 		%CornerRateValue.text = "%.1f deg/s" % corner.rate
 	
-	var sustained : Dictionary = metrics.get("sustained", {})
-	if not sustained.is_empty() and not is_nan(sustained.speed):
+	var sustained := metrics.sustained
+	if not is_nan(sustained.speed):
 		%SustainedValue.text = "M %.2f, %.0f m/s, %.1f g" % [sustained.mach, sustained.speed, sustained.load]
 		%SustainedRateValue.text = "%.1f deg/s" % sustained.rate
-	var tightest : Dictionary = metrics.get("tightest", {})
-	if not tightest.is_empty() and not is_nan(tightest.meters):
+	var tightest := metrics.tightest
+	if not is_nan(tightest.meters):
 		%RadiusValue.text = "%.0f m, M %.2f" % [tightest.meters, tightest.mach]
-	var top : Dictionary = metrics.get("top", {})
-	if not top.is_empty() and not is_nan(top.speed):
-		%TopSpeedValue.text = "M %.2f, %.0f m/s" % [top.mach, top.speed]
+	if not is_nan(metrics.top.speed):
+		%TopSpeedValue.text = "M %.2f, %.0f m/s" % [metrics.top.mach, metrics.top.speed]
 	
-	var thrust_to_weight : float = metrics.get("thrust_to_weight", NAN)
-	if not is_nan(thrust_to_weight):
-		%ThrustWeightValue.text = "%.2f" % thrust_to_weight
+	if not is_nan(metrics.thrust_to_weight):
+		%ThrustWeightValue.text = "%.2f" % metrics.thrust_to_weight
 
 #the name of each family of lines, written along a run of it and turned to follow that run, so the numbers on the lines
 #read as one family without a legend. each family is named where its lines stand furthest apart: the radius lines fan out to
@@ -1403,8 +1278,6 @@ func _on_load_limit_value_changed(value : float) -> void:
 
 func _on_turn_datapoints_value_changed(value : float) -> void:
 	turn_datapoints = int(value)
-
-
 
 
 #utils: the arithmetic the drawing is read with. none of it knows anything of this dock or of a graph node, and it is here

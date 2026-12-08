@@ -100,6 +100,25 @@ enum Axis { X, Y }
 @export var auto_bounds_keep_zero_y : bool = false:
 	set(x):
 		auto_bounds_keep_zero_y = x; queue_redraw()
+##Whether an axis fitted to the data is widened to whole ticks, so its first and last tick sit on its ends. Turn it off
+##to keep the data's own bounds, with the ticks falling inside them: a sweep of alpha reads -180 to 180 rather than being
+##widened to -200 to 200.
+@export var x_tidy_bounds : bool = true:
+	set(x):
+		x_tidy_bounds = x; queue_redraw()
+##The same for the y axis.
+@export var y_tidy_bounds : bool = true:
+	set(x):
+		y_tidy_bounds = x; queue_redraw()
+##The gap between the x axis ticks, in the axis's own numbers. Left at 0 a round step is fitted to the divisions; a
+##value pins the gap, so the ticks can be laid on numbers that divide the data, like 90 on an alpha axis.
+@export var x_tick_step : float = 0.0:
+	set(x):
+		x_tick_step = x; queue_redraw()
+##The same for the y axis.
+@export var y_tick_step : float = 0.0:
+	set(x):
+		y_tick_step = x; queue_redraw()
 ##Pull the x axis symmetric around zero, so zero sits in the middle of the plot whatever the data reaches.
 @export var center_x_on_zero : bool = false:
 	set(x):
@@ -450,7 +469,8 @@ func _notification(what : int) -> void:
 func _draw() -> void:
 	#the y axis is fitted first, because its tick labels set the width of the column the plot starts after
 	var bounds := calculate_bounds()
-	var y_axis_fit := calculate_axis_fit(bounds.y_lower_bound, bounds.y_upper_bound, axis_divisions.y, auto_bounds_y and not is_view_assigned())
+	var y_axis_fit := calculate_axis_fit(bounds.y_lower_bound, bounds.y_upper_bound, axis_divisions.y,
+		auto_bounds_y and y_tidy_bounds and not is_view_assigned(), 0.0, y_tick_step)
 	
 	#the frame is drawn outside-in: every band around the plot is drawn where it goes, and the plot is whatever of the
 	#panel the bands leave
@@ -520,7 +540,8 @@ func build_frame(bounds : Dictionary, y_axis_fit : AxisFit) -> Dictionary:
 	if y_label != "" and y_label_placement == Placement.BEFORE: left_bands += spacing(y_label_inset) + y_name_height
 	elif y_label != "" and y_label_placement == Placement.AFTER: right_bands += spacing(y_label_inset) + y_name_height
 	
-	var x_axis_fit := calculate_axis_fit(bounds.x_lower_bound, bounds.x_upper_bound, axis_divisions.x, auto_bounds_x and not is_view_assigned(), frame.size.x - left_bands - right_bands)
+	var x_axis_fit := calculate_axis_fit(bounds.x_lower_bound, bounds.x_upper_bound, axis_divisions.x,
+		auto_bounds_x and x_tidy_bounds and not is_view_assigned(), frame.size.x - left_bands - right_bands, x_tick_step)
 	
 	#the rows above and below the plot: the tick row on whichever side it was asked for, and the name row on whichever
 	#side that was asked for, pulled up beside its numbers when the two share a side. the tick row is a trimmed line box
@@ -844,8 +865,8 @@ func build_axis_fit(lower_bound : float, upper_bound : float, divisions_count : 
 
 #the axis as it is drawn: fitted to the divisions asked for, and opened out to a wider step when the labels would not sit
 #apart in the plot. the step only ever grows, so the loop always ends, and the ticks stay round figures as it does
-func calculate_axis_fit(lower_bound : float, upper_bound : float, divisions_count : int, stretch_to_tidy_steps : bool, plot_width : float = 0.0) -> AxisFit:
-	var fit := build_axis_fit(lower_bound, upper_bound, divisions_count, stretch_to_tidy_steps)
+func calculate_axis_fit(lower_bound : float, upper_bound : float, divisions_count : int, stretch_to_tidy_steps : bool, plot_width : float = 0.0, step_hint := 0.0) -> AxisFit:
+	var fit := build_axis_fit(lower_bound, upper_bound, divisions_count, stretch_to_tidy_steps, step_hint)
 	if plot_width <= 0.0: return fit
 	
 	while fit.tick_values.size() > 1:
@@ -855,7 +876,11 @@ func calculate_axis_fit(lower_bound : float, upper_bound : float, divisions_coun
 		var wider_step := next_nice_step(fit.step)
 		if wider_step <= fit.step: break
 		
-		fit = build_axis_fit(lower_bound, upper_bound, divisions_count, stretch_to_tidy_steps, wider_step)
+		var wider := build_axis_fit(lower_bound, upper_bound, divisions_count, stretch_to_tidy_steps, wider_step)
+		#an axis whose limits cannot be moved keeps at least two ticks, so a step wide enough to leave one is stepped back
+		#down to a narrower one: the fit comes out no wider than the last, and is not taken
+		if wider.step <= fit.step: break
+		fit = wider
 	
 	return fit
 

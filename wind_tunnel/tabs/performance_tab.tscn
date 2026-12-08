@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://m4hu0z7x0zd86"]
+[gd_scene format=3 uid="uid://bi888ug7ceqyv"]
 
 [ext_resource type="Script" uid="uid://81tnbzoc5eogd" path="res://addons/godot_aerodynamic_physics/wind_tunnel/tabs/performance_tab.gd" id="26_performance_tab"]
 [ext_resource type="Script" uid="uid://d2bpw0hse8gpb" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/acceleration_graph.gd" id="10_accel"]

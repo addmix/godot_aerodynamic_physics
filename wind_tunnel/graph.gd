@@ -354,6 +354,10 @@ class Span:
 	var fill_color := Color(0.0, 0.0, 0.0, 0.0)
 	##How far the wash's fade runs across the band, the same way CurveData.fill_fade_length reads. 0 leaves the band unwashed.
 	var fill_fade_length := 1.0
+	##What the range is, and the words the readout gives for it while the cursor is inside it. a range with no
+	##kind, or no text, is drawn but never reported.
+	var kind := ""
+	var text := ""
 
 class Area:
 	var rect := Rect2()
@@ -362,6 +366,10 @@ class Area:
 	##How far the wash's fade runs inward from the outline, the same way CurveData.fill_fade_length reads. the default keeps a
 	##third of the color in the middle, so a large area does not empty out where it covers the most. 0 leaves the area unwashed.
 	var fill_fade_length := 1.35
+	##What the area is, and the words the readout gives for it while the cursor is inside it. an area with no kind,
+	##or no text, is drawn but never reported.
+	var kind := ""
+	var text := ""
 
 var spans : Array[Span] = []
 var areas : Array[Area] = []
@@ -375,8 +383,10 @@ const MIN_WASH_HEIGHT := 0.5
 const MIN_WASH_AREA := 0.2
 
 #a range on one axis: the two lines at its ends and a wash between them. the wash is the line color faded toward the middle
-#unless a fill color is given, and `fill_fade_length` says whether it is washed and how its fade runs
-func add_span(axis : Axis, from : float, to : float, color : Color, fill_color := Color(0, 0, 0, 0), fill_fade_length := 1.0) -> void:
+#unless a fill color is given, and `fill_fade_length` says whether it is washed and how its fade runs. `kind` and `text`
+#say what the range is, and are read out while the cursor is inside it, so no word has to be written over the curves
+func add_span(axis : Axis, from : float, to : float, color : Color, fill_color := Color(0, 0, 0, 0), fill_fade_length := 1.0,
+		kind := "", text := "") -> void:
 	var span := Span.new()
 	span.axis = axis
 	span.from = minf(from, to)
@@ -384,17 +394,23 @@ func add_span(axis : Axis, from : float, to : float, color : Color, fill_color :
 	span.color = color
 	span.fill_color = fill_color if fill_color.a > 0.0 else Color(color, region_fill_alpha)
 	span.fill_fade_length = fill_fade_length
+	span.kind = kind
+	span.text = text
 	spans.append(span)
 	queue_redraw()
 
 #a rectangle in the values the curves are drawn in, filled and outlined the same way a span is: its wash fades inward from the
-#outline, and `fill_fade_length` says how far that fade runs and what it keeps in the middle
-func add_area(rect : Rect2, color : Color, fill_color := Color(0, 0, 0, 0), fill_fade_length := 1.35) -> void:
+#outline, and `fill_fade_length` says how far that fade runs and what it keeps in the middle. `kind` and `text` say what the
+#area is, and are read out while the cursor is inside it
+func add_area(rect : Rect2, color : Color, fill_color := Color(0, 0, 0, 0), fill_fade_length := 1.35,
+		kind := "", text := "") -> void:
 	var area := Area.new()
 	area.rect = rect.abs()
 	area.color = color
 	area.fill_color = fill_color if fill_color.a > 0.0 else Color(color, region_fill_alpha)
 	area.fill_fade_length = fill_fade_length
+	area.kind = kind
+	area.text = text
 	areas.append(area)
 	queue_redraw()
 
@@ -1725,32 +1741,72 @@ var marker_label_gap := 6.0
 #the dots, and the plate of values beside the cursor for the ones within reach of it
 func draw_markers(plot : Rect2, x_axis_fit : AxisFit, y_axis_fit : AxisFit) -> void:
 	marker_plate_rect = Rect2()
-	if not show_axis_crossings and not show_curve_extrema and not show_curve_intersections and not show_curve_self_intersections and marked_points.is_empty(): return
-	
-	var marker_key := marker_cache_key(plot, x_axis_fit, y_axis_fit)
-	if marker_key != cached_marker_key:
-		cached_markers = collect_curve_markers(plot, x_axis_fit, y_axis_fit)
-		cached_marker_key = marker_key
-	
 	var reachable : Array[Marker] = []
-	var drawing_rect := plot_drawing_rect(plot)
-	for marker : Marker in cached_markers:
-		#a dot on a part of the curve that is outside the plot is outside it too
-		if not drawing_rect.has_point(marker.position): continue
+	
+	#the dots are only worked out while any of them is being drawn, but the regions the cursor is inside are read
+	#out whether the automatic dots are showing or not
+	if show_axis_crossings or show_curve_extrema or show_curve_intersections or show_curve_self_intersections or not marked_points.is_empty():
+		var marker_key := marker_cache_key(plot, x_axis_fit, y_axis_fit)
+		if marker_key != cached_marker_key:
+			cached_markers = collect_curve_markers(plot, x_axis_fit, y_axis_fit)
+			cached_marker_key = marker_key
 		
-		var dot_size : float = spacing(dot_radius) + spacing(marker_hover_growth) * 0.5 if marker.crowded else spacing(dot_radius)
-		draw_marker_dot(marker.position, dot_size, marker.color, marker.second_color)
-		#every dot within reach is drawn larger, so the whole group the readout covers can be seen at once
-		if marker.position.distance_to(hover_position) <= spacing(marker_hover_distance):
-			reachable.append(marker)
-			draw_marker_dot(marker.position, spacing(dot_radius) + spacing(marker_hover_growth), marker.color, marker.second_color)
+		var drawing_rect := plot_drawing_rect(plot)
+		for marker : Marker in cached_markers:
+			#a dot on a part of the curve that is outside the plot is outside it too
+			if not drawing_rect.has_point(marker.position): continue
+			
+			var dot_size : float = spacing(dot_radius) + spacing(marker_hover_growth) * 0.5 if marker.crowded else spacing(dot_radius)
+			draw_marker_dot(marker.position, dot_size, marker.color, marker.second_color)
+			#every dot within reach is drawn larger, so the whole group the readout covers can be seen at once
+			if marker.position.distance_to(hover_position) <= spacing(marker_hover_distance):
+				reachable.append(marker)
+				draw_marker_dot(marker.position, spacing(dot_radius) + spacing(marker_hover_growth), marker.color, marker.second_color)
 	
-	if reachable.is_empty(): return
-	
+	#the dots and the regions the cursor is inside are read out in one plate, so everything under the cursor is in
+	#one place
 	var rows := build_readout_rows(reachable)
+	var region_rows := build_region_rows(plot, x_axis_fit, y_axis_fit)
+	rows.colors.append_array(region_rows.colors)
+	rows.second_colors.append_array(region_rows.second_colors)
+	rows.texts.append_array(region_rows.texts)
+	if rows.texts.is_empty(): return
+	
 	var offset := Vector2(spacing(dot_radius) + spacing(marker_label_gap), -spacing(dot_radius) - spacing(marker_label_gap))
 	var plate_size := measure_plate(rows.colors, rows.texts, marker_readout_horizontal)
 	marker_plate_rect = draw_plate(Rect2(hover_position + offset, plate_size), rows.colors, rows.texts, rows.second_colors, plot, marker_readout_horizontal)
+
+#the rows for the regions the cursor is inside, under one heading per kind. a heading is a row with no color
+func build_region_rows(plot : Rect2, x_axis_fit : AxisFit, y_axis_fit : AxisFit) -> Dictionary:
+	var row_colors : Array[Color] = []
+	var second_colors : Array[Color] = []
+	var row_texts : Array[String] = []
+
+	#every region the cursor is inside, in the order they were added, spans and areas together
+	var inside : Array = []
+	for span : Span in spans:
+		if span.kind == "" or span.text == "": continue
+		if region_pixels(span_values(span, x_axis_fit, y_axis_fit), plot, x_axis_fit, y_axis_fit).has_point(hover_position): inside.append(span)
+	for area : Area in areas:
+		if area.kind == "" or area.text == "": continue
+		if region_pixels(area.rect, plot, x_axis_fit, y_axis_fit).has_point(hover_position): inside.append(area)
+
+	var kinds_listed : Array[String] = []
+	for region in inside:
+		if kinds_listed.has(region.kind): continue
+
+		kinds_listed.append(region.kind)
+		row_colors.append(Color(0.0, 0.0, 0.0, 0.0))
+		second_colors.append(Color(0.0, 0.0, 0.0, 0.0))
+		row_texts.append(region.kind)
+
+		for other in inside:
+			if other.kind != region.kind: continue
+			row_colors.append(other.color)
+			second_colors.append(Color(0.0, 0.0, 0.0, 0.0))
+			row_texts.append(other.text)
+
+	return {"colors": row_colors, "second_colors": second_colors, "texts": row_texts}
 
 #the rows for the dots within reach of the cursor, under one heading per kind. a heading is a row with no color
 func build_readout_rows(reachable : Array[Marker]) -> Dictionary:

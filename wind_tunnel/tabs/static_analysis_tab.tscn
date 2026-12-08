@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://5kl9f8yylbeg1"]
+[gd_scene format=3 uid="uid://diq6buj7mu85o"]
 
 [ext_resource type="Script" uid="uid://368tlm429k0ci" path="res://addons/godot_aerodynamic_physics/wind_tunnel/tabs/static_analysis_tab.gd" id="24_static_tab"]
 [ext_resource type="Script" uid="uid://o30n83qguoaa" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/lift_drag_graph.gd" id="4_lift"]

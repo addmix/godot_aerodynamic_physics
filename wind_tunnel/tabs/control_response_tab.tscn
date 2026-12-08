@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://rhdsv3ucdrd4p"]
+[gd_scene format=3 uid="uid://b0qcju6b3xu3n"]
 
 [ext_resource type="Script" uid="uid://qh17pvksq7vzl" path="res://addons/godot_aerodynamic_physics/wind_tunnel/tabs/control_response_tab.gd" id="25_response_tab"]
 [ext_resource type="Script" uid="uid://den5p0p3hx2nn" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/response_graph.gd" id="12_response"]

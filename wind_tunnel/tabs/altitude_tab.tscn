@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://7qttidvz5ora1"]
+[gd_scene format=3 uid="uid://btkurwj0m2q7w"]
 
 [ext_resource type="Script" uid="uid://vbz3pm5mpzvqt" path="res://addons/godot_aerodynamic_physics/wind_tunnel/tabs/altitude_tab.gd" id="27_altitude_tab"]
 [ext_resource type="Script" uid="uid://cey2wwtab5ps" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/altitude_charts.gd" id="11_altitude"]

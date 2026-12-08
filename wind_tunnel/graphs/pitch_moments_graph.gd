@@ -6,13 +6,18 @@ extends AeroGraphTest
 ##The range the aircraft is meant to fly in, which is the range the pitch slope is read over.
 @export var linear_from := -4.0
 @export var linear_to := 12.0
-##A well is a dip in |Mx| that stays inside this share of the curve's peak, around zero, and is at least
-##`well_min_depth` of the peak deep.
-@export var well_band := 0.05
-@export var well_min_depth := 0.02
-##The dip has to be a region of alpha rather than the one crossing the curve makes near trim, so it has to be
-##wider than this share of the curve's whole run.
+##The stretch the moment runs with alpha over has to be wider than this share of the curve's whole run: narrower
+##is a sliver the curve makes as it passes the trim point rather than a dip wide enough to hold a spin.
 @export var well_min_width := 0.01
+
+#a well's moment has to spend more than this share of its excursion running with alpha. the rest of the excursion
+#is the stable side it came up from, and a dip whose moment is barely on the running side is the trim sliver, not
+#a dip
+const WELL_SHARE_WITH_ALPHA := 0.5
+
+#the pitches a moment against alpha says anything about: past a right angle the wing is flying backwards, and a
+#moment there belongs to a tumble rather than a spin, so the wells are read inside this range only
+const WELL_ALPHA_LIMIT := 90.0
 
 var alpha : AeroGraphTest
 
@@ -30,6 +35,10 @@ func apply_results() -> void:
 	add_curve(AeroSweeps.angular_acceleration(alpha.sweep.roll, inertia.z), CURVE_COLORS[2], "Mz (roll)")
 
 func check_curves() -> void:
+	#each run starts from a clean chart: the marks a check draws are the report, so the last run's are taken off
+	clear_regions()
+	clear_markers()
+
 	#the curve that matters is Mx, drawn as angular acceleration. the check only cares about shape, and it
 	#reads the curve's points rather than anything the test returned
 	if curves.is_empty(): return
@@ -41,34 +50,51 @@ func check_curves() -> void:
 	var from := point_at(points, linear_from)
 	var to := point_at(points, linear_to)
 	if to.y >= from.y:
-		add_span(AeroGraph.Axis.X, linear_from, linear_to, WARNING_COLOR, WARNING_FILL)
-		add_label("unstable pitch here", Vector2(linear_from, 0.0), Vector2(1.0, 0.0), HORIZONTAL_ALIGNMENT_LEFT)
+		add_span(AeroGraph.Axis.X, linear_from, linear_to, WARNING_COLOR, WARNING_FILL, 1.0, "Pitch stability",
+			"unstable from %.0f° to %.0f°: the moment does not grow nose-down" % [linear_from, linear_to])
 
-	#a well: a local minimum of |Mx| that comes inside a band around zero while the curve is inside the band on
-	#a stretch of alpha wide enough to be a region, and leaves the band on both sides of it. a nose-down moment
-	#that collapses in a region of alpha is what lets an aircraft hold a flat spin
-	var peak := 0.0
-	for point : Vector2 in points:
-		peak = maxf(peak, absf(point.y))
-	if peak <= 0.0: return
+	#a well: the moment dips to the side of the axis where it runs with alpha rather than against it, and comes
+	#back. nose-down at positive alpha and nose-up at negative alpha hold the aircraft back, so a moment that
+	#goes with alpha there pushes it further and further, which is what can hold a flat spin. the stretches
+	#between the curve's crossings are its excursions, and a well is one whose moment spends most of its length
+	#on the running side: the crossing every aircraft makes at trim is a sliver at the end of an otherwise
+	#stable excursion, and is not one
+	var crossings : Array[float] = []
+	for index : int in range(0, points.size() - 1):
+		var before := points[index].y
+		var after := points[index + 1].y
+		if (before > 0.0) == (after > 0.0): continue
 
-	var band := peak * well_band
+		var along : float = 0.5 if is_zero_approx(before - after) else before / (before - after)
+		crossings.append(points[index].x + (points[index + 1].x - points[index].x) * clampf(along, 0.0, 1.0))
+
+	#a curve that never crosses the axis has no dip to read
+	if crossings.is_empty(): return
+
 	var width := (points[points.size() - 1].x - points[0].x) * well_min_width
-	for index : int in range(1, points.size() - 1):
-		var depth := absf(points[index].y)
-		if depth > band: continue
-		if absf(points[index - 1].y) < depth or absf(points[index + 1].y) < depth: continue
-		if peak - depth < peak * well_min_depth: continue
+	var edges : Array[float] = [points[0].x]
+	edges.append_array(crossings)
+	edges.append(points[points.size() - 1].x)
 
-		#the stretch of the curve inside the band around this dip, and whether it leaves the band at both ends
-		var first := index
-		while first > 0 and absf(points[first - 1].y) <= band: first -= 1
-		var last := index
-		while last < points.size() - 1 and absf(points[last + 1].y) <= band: last += 1
-		#the curve has to come out of the band on both sides of the dip
-		if first == 0 or last == points.size() - 1: continue
-		if points[last].x - points[first].x < width: continue
+	for excursion : int in edges.size() - 1:
+		var left : float = edges[excursion]
+		var right : float = edges[excursion + 1]
+		var moment_sign := signf(point_at(points, (left + right) * 0.5).y)
+		if is_zero_approx(moment_sign): continue
 
-		add_span(AeroGraph.Axis.X, points[first].x, points[last].x, WARNING_COLOR, WARNING_FILL)
-		add_label("a moment that collapses here can hold a flat spin",
-			Vector2(points[index].x, 0.0), Vector2(1.0, 0.0), HORIZONTAL_ALIGNMENT_LEFT)
+		#the stretch of the excursion the moment runs with alpha for, which is the half of it on alpha's side
+		var well_from := left
+		var well_to := right
+		if moment_sign > 0.0: well_from = maxf(left, 0.0)
+		else: well_to = minf(right, 0.0)
+
+		var running := well_to - well_from
+		if running <= (right - left) * WELL_SHARE_WITH_ALPHA: continue
+
+		#the reverse flow past a right angle is a tumble, not a spin, so the well is read inside that range
+		well_from = maxf(well_from, -WELL_ALPHA_LIMIT)
+		well_to = minf(well_to, WELL_ALPHA_LIMIT)
+		if well_to - well_from < width: continue
+
+		add_span(AeroGraph.Axis.X, well_from, well_to, WARNING_COLOR, WARNING_FILL, 1.0, "Moment well",
+			"the moment runs with alpha from %.1f° to %.1f°: a flat spin can hold" % [well_from, well_to])

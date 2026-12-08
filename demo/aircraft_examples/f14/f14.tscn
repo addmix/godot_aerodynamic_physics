@@ -58,7 +58,7 @@ script = ExtResource("3_qedox")
 
 [sub_resource type="Curve" id="Curve_b1qmm"]
 _limits = [0.0, 7.777777777777778, 86.42074204358978, 227.0934637161815]
-_data = [Vector2(86.42074204358978, 1.013735728682334), 0.0, 0.023460472676131744, 0, 0, Vector2(227.0934637161815, 7), 0.06164862594855228, 0.0, 0, 0]
+_data = [Vector2(86.42074204358978, 1.013735728682334), 0.0, 0.02346047267613174, 0, 0, Vector2(227.0934637161815, 7), 0.06164862594855228, 0.0, 0, 0]
 point_count = 2
 
 [sub_resource type="Resource" id="Resource_0euej"]
@@ -457,7 +457,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7718917690168494, 0)
 collision_layer = 16385
 mass = 27500.0
 physics_material_override = SubResource("PhysicsMaterial_3wjhu")
-center_of_mass = Vector3(0, -0.14000000000000057, 2.3000000000000007)
+center_of_mass = Vector3(0, -0.1999999999999993, 2.7300000000000004)
 can_sleep = false
 linear_velocity = Vector3(0, 0, -220)
 

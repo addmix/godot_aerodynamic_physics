@@ -41,9 +41,7 @@ const SEA_LEVEL_PRESSURE := 101325.0
 @export var altitude : float = 5000.0:
 	set(value):
 		altitude = value
-		if is_node_ready():
-			%StaticAltitude.value = value
-			%TurnAltitude.value = value
+		if is_node_ready(): conditions_changed()
 		static_stale = true
 		turn_performance_stale = true
 		queue_recalculate()
@@ -53,7 +51,7 @@ const SEA_LEVEL_PRESSURE := 101325.0
 @export var load_limit : float = 9.0:
 	set(value):
 		load_limit = value
-		if is_node_ready(): %LoadLimit.value = value
+		if is_node_ready(): conditions_changed()
 		turn_performance_stale = true
 		queue_recalculate()
 
@@ -130,33 +128,16 @@ func _ready() -> void:
 	#initializes exactly as it does in a scene, but it never draws and its world is its own
 	worker = SweepWorker.new(self)
 
-	resized.connect(fit_graph_columns)
-	fit_graph_columns()
+	resized.connect(fit_charts)
+	fit_charts()
 	
-	#the settings the dock was handed before it was built go on display now the fields are there
-	%TestingSpeed.value = test_speed
-	%StaticAltitude.value = altitude
-	%SweepDatapoints.value = sweep_datapoints
-	%TurnAltitude.value = altitude
-	%LoadLimit.value = load_limit
-	%TurnPoints.value = turn_datapoints
-	%AltitudeSteps.value = altitude_steps
-	%AltitudeSamples.value = altitude_datapoints
-	response_axis_name = %ResponseAxis.get_item_text(%ResponseAxis.selected)
-	response_test_speed = %ResponseSpeed.value
-	response_pressure_count = roundi(%ResponsePressures.value)
-	response_skip_lowest = roundi(%ResponseSkipLowest.value)
+	#each tab's own script reads the dock's condition values onto its widgets as it is built, so nothing more
+	#is needed here than the tabs themselves
 	
 	#a tab that was not being looked at is flown when it is opened, and a dock that was closed catches up when it reopens
 	%Tabs.tab_changed.connect(queue_recalculate.unbind(1))
 	%Tabs.tab_changed.connect(_on_tab_changed)
 	visibility_changed.connect(queue_recalculate)
-	
-	#anything the response tests are flown from asks for them again when it changes, once the change has settled
-	%ResponseAxis.item_selected.connect(_on_response_axis_selected)
-	%ResponseSpeed.value_changed.connect(_on_response_speed_changed)
-	%ResponsePressures.value_changed.connect(_on_response_pressures_changed)
-	%ResponseSkipLowest.value_changed.connect(_on_response_skip_lowest_changed)
 	
 	if not Engine.is_editor_hint(): return
 	
@@ -249,35 +230,36 @@ var response_chart_width_lines := 15
 #follows the editor's font size instead of growing with the height of the screen the dock happens to be on
 var graph_minimum_width_lines := 13
 
-func fit_graph_columns() -> void:
-	var columns : int = 2 if size.x >= two_column_width else 1
-	%GraphGrid.columns = columns
-	%AltitudeGrid.columns = columns
-	%PerformanceGrid.columns = columns
-	%ResponseGrid.columns = columns
-	%TurnMetrics.columns = 4 if size.x >= turn_metrics_row_width else 2
+#the charts of every tab take the room the dock leaves them, which is what a resize of the dock re-asks for
+func fit_charts() -> void:
+	for tab : Node in %Tabs.get_children():
+		if tab.has_method("fit"): tab.fit()
 	
-	#the turn chart takes its share of the dock's height, so the grid under it is what scrolls rather than the chart shrinking with it
-	%TurnPerformanceGraph.custom_minimum_size.y = size.y * turn_chart_height_share
+#the settings panels read the dock's condition values back, which is what happens when a value moves without
+#its widget being touched: an aircraft is named, an export is edited in the inspector
+func conditions_changed() -> void:
+	for tab : Node in %Tabs.get_children():
+		if tab.has_method("sync_conditions"): tab.sync_conditions()
 	
-	#every chart in the grids is the same height as every other, that height following the dock, and the same width as every
-	#other, which is what the dock is never dragged below
-	var graph_height : float = clampf(size.y * graph_height_share, graph_height_floor, graph_height_ceiling)
-	var graph_width : float = minimum_graph_width()
-	for grid : GridContainer in [%GraphGrid, %AltitudeGrid, %PerformanceGrid, %ResponseGrid]:
-		for child : Node in grid.get_children():
-			if child is AeroGraph: child.custom_minimum_size = Vector2(graph_width, graph_height)
+#the columns the grids of charts lay out in, which follow the width of the dock
+func graph_columns() -> int:
+	return 2 if size.x >= two_column_width else 1
 	
-	#the error chart stands taller than a grid chart, because the space between its curves is what it is read for
-	%ResponseErrorGraph.custom_minimum_size = Vector2(graph_width, response_chart_height())
-	%ResponseLoadTimeGraph.custom_minimum_size = Vector2(graph_width, response_chart_height())
+#the size every chart in a grid takes: a share of the dock's height within bounds, so they fit the screen the
+#editor is on rather than being one size everywhere, and the width the dock is never dragged below
+func grid_chart_size() -> Vector2:
+	return Vector2(minimum_graph_width(), clampf(size.y * graph_height_share, graph_height_floor, graph_height_ceiling))
 	
-	#the row of breakdowns at different pressures stands the same height, and each keeps its share of the dock's width
-	for cell : Node in %PressureCharts.get_children():
-		var graph := cell.get_node_or_null("PressureGraph") as AeroGraph
-		if graph: graph.custom_minimum_size = Vector2(response_chart_width(), response_chart_height())
+#the height the turn chart keeps for itself, as a share of the dock's own, with the grid under it taking the rest
+func turn_chart_height() -> float:
+	return size.y * turn_chart_height_share
 
-#the width a graph is squeezed to before there is nothing left to read on it
+#the columns the numbers under the turn chart stand in
+func turn_metrics_columns() -> int:
+	return 4 if size.x >= turn_metrics_row_width else 2
+
+#the width a graph is squeezed to before there is nothing left to read on it, in line heights of the dock's
+#own text, so it follows the editor's font size instead of growing with the screen the dock happens to be on
 func minimum_graph_width() -> float:
 	return get_theme_default_font_size() * graph_minimum_width_lines
 
@@ -525,7 +507,7 @@ var response_pressure_count := 8
 var response_skip_lowest := 0
 
 #the button flies the tests without waiting for the edits to settle
-func _on_response_run_pressed() -> void:
+func queue_response_run() -> void:
 	response_stale = true
 	response_asked_msec = 0
 	queue_recalculate()
@@ -540,51 +522,12 @@ func queue_response_tests() -> void:
 	response_asked_msec = Time.get_ticks_msec()
 	queue_recalculate()
 
-func _on_response_axis_selected(index : int) -> void:
-	response_axis_name = %ResponseAxis.get_item_text(index)
-	queue_response_tests()
-
-func _on_response_speed_changed(value : float) -> void:
-	response_test_speed = value
-	queue_response_tests()
-
-func _on_response_pressures_changed(value : float) -> void:
-	response_pressure_count = roundi(value)
-	queue_response_tests()
-	
-func _on_response_skip_lowest_changed(value : float) -> void:
-	response_skip_lowest = roundi(value)
-	queue_response_tests()
-	
-
-#signal handlers
-
-func _on_recalculate_button_pressed() -> void:
-	#the button is the way to fly a sweep again once the dock can no longer tell its results are out of date, which is
-	#what happens when a script is reloaded under it: the tab being looked at is marked stale and flown as it is
+#the button is the way to fly a sweep again once the dock can no longer tell its results are out of date, which
+#is what happens when a script is reloaded under it: the tab being looked at is marked stale and flown as it is
+func recalculate_current_tab() -> void:
 	match %Tabs.current_tab:
 		STATIC_TAB: static_stale = true
 		PERFORMANCE_TAB: turn_performance_stale = true
 		ALTITUDE_TAB: altitude_stale = true
+		RESPONSE_TAB: response_stale = true
 	queue_recalculate()
-
-func _on_testing_speed_value_changed(value : float) -> void:
-	test_speed = value
-
-func _on_sweep_datapoints_value_changed(value : float) -> void:
-	sweep_datapoints = int(value)
-
-func _on_altitude_value_changed(value : float) -> void:
-	altitude = value
-
-func _on_altitude_steps_value_changed(value : float) -> void:
-	altitude_steps = int(value)
-
-func _on_altitude_samples_value_changed(value : float) -> void:
-	altitude_datapoints = int(value)
-
-func _on_load_limit_value_changed(value : float) -> void:
-	load_limit = value
-
-func _on_turn_datapoints_value_changed(value : float) -> void:
-	turn_datapoints = int(value)

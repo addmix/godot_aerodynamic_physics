@@ -1,0 +1,200 @@
+[gd_scene format=3 uid="uid://7qttidvz5ora1"]
+
+[ext_resource type="Script" uid="uid://vbz3pm5mpzvqt" path="res://addons/godot_aerodynamic_physics/wind_tunnel/tabs/altitude_tab.gd" id="27_altitude_tab"]
+[ext_resource type="Script" uid="uid://cey2wwtab5ps" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/altitude_charts.gd" id="11_altitude"]
+[ext_resource type="Script" uid="uid://fpja68jul0t3" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graph.gd" id="2_1ggli"]
+
+
+[node name="Altitude" type="MarginContainer" unique_id=917068466]
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 4
+script = ExtResource("27_altitude_tab")
+
+[node name="Content" type="VBoxContainer" parent="." unique_id=1913427646]
+layout_mode = 2
+
+[node name="Conditions" type="HFlowContainer" parent="Content" unique_id=2005719506]
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="StepsField" type="HBoxContainer" parent="Content/Conditions" unique_id=1094678057]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="StepsName" type="Label" parent="Content/Conditions/StepsField" unique_id=721193853]
+layout_mode = 2
+tooltip_text = "Altitudes the numbers are worked out at, from sea level up to the height the aircraft can no longer climb to, at most 15 km."
+text = "Altitude steps"
+
+[node name="AltitudeSteps" type="SpinBox" parent="Content/Conditions/StepsField" unique_id=1694110399]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 4.0
+max_value = 32.0
+value = 13.0
+rounded = true
+allow_greater = true
+
+[node name="SamplesField" type="HBoxContainer" parent="Content/Conditions" unique_id=1345713290]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SamplesName" type="Label" parent="Content/Conditions/SamplesField" unique_id=345326978]
+layout_mode = 2
+tooltip_text = "Speeds each altitude is swept through. Raise it to smooth the curves, it costs the sweep time."
+text = "Samples each"
+
+[node name="AltitudeSamples" type="SpinBox" parent="Content/Conditions/SamplesField" unique_id=313868739]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 6.0
+max_value = 32.0
+value = 12.0
+rounded = true
+allow_greater = true
+
+[node name="Recalculate" type="Button" parent="Content/Conditions" unique_id=667171879]
+layout_mode = 2
+text = "Recalculate"
+
+[node name="Scroll" type="ScrollContainer" parent="Content" unique_id=1539245122]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="AltitudeGrid" type="GridContainer" parent="Content/Scroll" unique_id=441219701]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 2
+theme_override_constants/v_separation = 2
+columns = 2
+script = ExtResource("11_altitude")
+
+[node name="SpeedAltitudeGraph" type="PanelContainer" parent="Content/Scroll/AltitudeGrid" unique_id=1557893604]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(208, 240)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_1ggli")
+show_legend = false
+show_axis_crossings = false
+show_curve_extrema = false
+show_curve_intersections = false
+show_curve_self_intersections = false
+readout_axis = 1
+axis_divisions = Vector2i(6, 10)
+title = "Max level speed"
+x_label = "Mach"
+y_label = "Altitude [m]"
+dot_radius = 2.5
+metadata/_custom_type_script = "uid://fpja68jul0t3"
+
+[node name="ClimbAltitudeGraph" type="PanelContainer" parent="Content/Scroll/AltitudeGrid" unique_id=51765452]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(208, 240)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_1ggli")
+show_legend = false
+show_axis_crossings = false
+show_curve_extrema = false
+show_curve_intersections = false
+show_curve_self_intersections = false
+readout_axis = 1
+axis_divisions = Vector2i(6, 8)
+title = "Best climb rate"
+x_label = "Climb rate [m/s]"
+y_label = "Altitude [m]"
+dot_radius = 2.5
+metadata/_custom_type_script = "uid://fpja68jul0t3"
+
+[node name="TurnRateAltitudeGraph" type="PanelContainer" parent="Content/Scroll/AltitudeGrid" unique_id=354598764]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(208, 240)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_1ggli")
+show_legend = false
+show_axis_crossings = false
+show_curve_extrema = false
+show_curve_intersections = false
+show_curve_self_intersections = false
+readout_axis = 1
+axis_divisions = Vector2i(6, 8)
+title = "Max turn rate"
+x_label = "Turn rate [deg/s]"
+y_label = "Altitude [m]"
+dot_radius = 2.5
+metadata/_custom_type_script = "uid://fpja68jul0t3"
+
+[node name="SustainedAltitudeGraph" type="PanelContainer" parent="Content/Scroll/AltitudeGrid" unique_id=44704533]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(208, 240)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_1ggli")
+show_legend = false
+show_axis_crossings = false
+show_curve_extrema = false
+show_curve_intersections = false
+show_curve_self_intersections = false
+readout_axis = 1
+axis_divisions = Vector2i(6, 8)
+title = "Sustained turn rate"
+x_label = "Turn rate [deg/s]"
+y_label = "Altitude [m]"
+dot_radius = 2.5
+metadata/_custom_type_script = "uid://fpja68jul0t3"
+
+[node name="LoadAltitudeGraph" type="PanelContainer" parent="Content/Scroll/AltitudeGrid" unique_id=1134611276]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(208, 240)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_1ggli")
+show_legend = false
+show_axis_crossings = false
+show_curve_extrema = false
+show_curve_intersections = false
+show_curve_self_intersections = false
+readout_axis = 1
+axis_divisions = Vector2i(6, 8)
+title = "Max load factor"
+x_label = "Load factor [g]"
+y_label = "Altitude [m]"
+dot_radius = 2.5
+metadata/_custom_type_script = "uid://fpja68jul0t3"
+
+[node name="RadiusAltitudeGraph" type="PanelContainer" parent="Content/Scroll/AltitudeGrid" unique_id=2065336470]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(208, 240)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_1ggli")
+show_legend = false
+show_axis_crossings = false
+show_curve_extrema = false
+show_curve_intersections = false
+show_curve_self_intersections = false
+readout_axis = 1
+axis_divisions = Vector2i(6, 8)
+title = "Min turn radius"
+x_label = "Turn radius [m]"
+y_label = "Altitude [m]"
+dot_radius = 2.5
+metadata/_custom_type_script = "uid://fpja68jul0t3"
+
+[connection signal="value_changed" from="Content/Conditions/StepsField/AltitudeSteps" to="." method="_on_altitude_steps_value_changed"]
+[connection signal="value_changed" from="Content/Conditions/SamplesField/AltitudeSamples" to="." method="_on_altitude_samples_value_changed"]
+[connection signal="pressed" from="Content/Conditions/Recalculate" to="." method="_on_recalculate_button_pressed"]

@@ -1,0 +1,315 @@
+[gd_scene format=3 uid="uid://5kl9f8yylbeg1"]
+
+[ext_resource type="Script" uid="uid://368tlm429k0ci" path="res://addons/godot_aerodynamic_physics/wind_tunnel/tabs/static_analysis_tab.gd" id="24_static_tab"]
+[ext_resource type="Script" uid="uid://o30n83qguoaa" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/lift_drag_graph.gd" id="4_lift"]
+[ext_resource type="Script" uid="uid://cr66kva4teu8p" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/pitch_moments_graph.gd" id="5_pitch"]
+[ext_resource type="Script" uid="uid://cw6xg520yg1dw" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/sideslip_moments_graph.gd" id="6_sideslip"]
+[ext_resource type="Script" uid="uid://cifogk1ntoytu" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/roll_moments_graph.gd" id="7_roll"]
+[ext_resource type="Script" uid="uid://dqlsmtxhmdlt6" path="res://addons/godot_aerodynamic_physics/wind_tunnel/graphs/drag_polar_graph.gd" id="8_polar"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_static"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+
+
+[node name="Static Analysis" type="ScrollContainer" unique_id=552413774]
+theme_override_styles/panel = SubResource("StyleBoxEmpty_static")
+horizontal_scroll_mode = 0
+script = ExtResource("24_static_tab")
+
+[node name="ScrollContent" type="VBoxContainer" parent="." unique_id=469924177]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Conditions" type="HFlowContainer" parent="ScrollContent" unique_id=1163874299]
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="SpeedField" type="HBoxContainer" parent="ScrollContent/Conditions" unique_id=587518000]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SpeedName" type="Label" parent="ScrollContent/Conditions/SpeedField" unique_id=244772303]
+layout_mode = 2
+tooltip_text = "Airspeed every point of the analysis is flown at."
+text = "Test speed"
+
+[node name="TestingSpeed" type="SpinBox" parent="ScrollContent/Conditions/SpeedField" unique_id=1406229017]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 700.0
+step = 25.0
+value = 250.0
+allow_greater = true
+suffix = "m/s"
+
+[node name="AltitudeField" type="HBoxContainer" parent="ScrollContent/Conditions" unique_id=530852327]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AltitudeName" type="Label" parent="ScrollContent/Conditions/AltitudeField" unique_id=1191234605]
+layout_mode = 2
+tooltip_text = "Altitude the analysis is flown at, which is the air the coefficients are read in."
+text = "Altitude"
+
+[node name="StaticAltitude" type="SpinBox" parent="ScrollContent/Conditions/AltitudeField" unique_id=969950581]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 20000.0
+step = 500.0
+value = 5000.0
+allow_greater = true
+suffix = "m"
+
+[node name="PointsField" type="HBoxContainer" parent="ScrollContent/Conditions" unique_id=663531583]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PointsName" type="Label" parent="ScrollContent/Conditions/PointsField" unique_id=1323843456]
+layout_mode = 2
+tooltip_text = "Points simulated in each sweep. Drop it for a quick look at the shape of a curve, raise it to smooth them out."
+text = "Points"
+
+[node name="SweepDatapoints" type="SpinBox" parent="ScrollContent/Conditions/PointsField" unique_id=902889804]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+min_value = 2.0
+max_value = 512.0
+value = 256.0
+rounded = true
+allow_greater = true
+
+[node name="Recalculate" type="Button" parent="ScrollContent/Conditions" unique_id=1317084570]
+layout_mode = 2
+text = "Recalculate"
+
+[node name="GraphGrid" type="GridContainer" parent="ScrollContent" unique_id=190174316]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/h_separation = 2
+theme_override_constants/v_separation = 2
+columns = 2
+
+[node name="LiftDragGraph" type="PanelContainer" parent="ScrollContent/GraphGrid" unique_id=798400172]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(208, 240)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("4_lift")
+center_x_on_zero = true
+center_y_on_zero = true
+title = "CL / CD vs Alpha [deg]"
+x_label = "Alpha [deg]"
+y_label = "Coefficient [CL, CD]"
+legend_horizontal = true
+metadata/_custom_type_script = "uid://fpja68jul0t3"
+
+[node name="PitchMomentsGraph" type="PanelContainer" parent="ScrollContent/GraphGrid" unique_id=265535516]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(208, 240)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("5_pitch")
+title = "Pitch Moments"
+x_label = "Alpha [deg]"
+y_label = "Angular acceleration [rad/s²]"
+dot_radius = 2.5
+metadata/_custom_type_script = "uid://fpja68jul0t3"
+
+[node name="RollMomentsGraph" type="PanelContainer" parent="ScrollContent/GraphGrid" unique_id=1783940215]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(208, 240)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("7_roll")
+title = "Roll Moments"
+x_label = "Roll [deg]"
+y_label = "Angular acceleration [rad/s²]"
+dot_radius = 2.5
+metadata/_custom_type_script = "uid://fpja68jul0t3"
+
+[node name="SideslipMomentsGraph" type="PanelContainer" parent="ScrollContent/GraphGrid" unique_id=699337667]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(208, 240)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("6_sideslip")
+title = "Sideslip Moments"
+x_label = "Sideslip [deg]"
+y_label = "Angular acceleration [rad/s²]"
+dot_radius = 2.5
+metadata/_custom_type_script = "uid://fpja68jul0t3"
+
+[node name="PolarGraph" type="PanelContainer" parent="ScrollContent/GraphGrid" unique_id=684582833]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(208, 240)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("8_polar")
+show_axis_crossings = false
+show_curve_extrema = false
+show_curve_intersections = false
+show_curve_self_intersections = false
+title = "Drag Polar"
+x_label = "Drag Coefficient [CD]"
+y_label = "Lift Coefficient [CL]"
+parameter_label = "Alpha [deg]"
+dot_radius = 2.5
+metadata/_custom_type_script = "uid://fpja68jul0t3"
+
+[node name="StatsPanel" type="PanelContainer" parent="ScrollContent/GraphGrid" unique_id=345268902]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="StatsMargin" type="MarginContainer" parent="ScrollContent/GraphGrid/StatsPanel" unique_id=102135112]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="Metrics" type="GridContainer" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin" unique_id=923297206]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 2
+columns = 2
+
+[node name="SpeedName" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=995961906]
+layout_mode = 2
+tooltip_text = "Airspeed used for every point in the sweep."
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+text = "Test speed"
+
+[node name="SpeedValue" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=1521512363]
+unique_name_in_owner = true
+layout_mode = 2
+text = "n/a"
+
+[node name="PressureName" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=14866730]
+layout_mode = 2
+tooltip_text = "Half the air density times the speed squared."
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+text = "Dynamic pressure"
+
+[node name="PressureValue" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=1984422347]
+unique_name_in_owner = true
+layout_mode = 2
+text = "n/a"
+
+[node name="AreaName" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=701870322]
+layout_mode = 2
+tooltip_text = "Planform area of every lifting surface added up."
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+text = "Wing area"
+
+[node name="AreaValue" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=1730129325]
+unique_name_in_owner = true
+layout_mode = 2
+text = "n/a"
+
+[node name="SpanName" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=901808210]
+layout_mode = 2
+tooltip_text = "Tip to tip span of the outermost lifting surface."
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+text = "Wingspan"
+
+[node name="SpanValue" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=570024718]
+unique_name_in_owner = true
+layout_mode = 2
+text = "n/a"
+
+[node name="ChordName" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=53382876]
+layout_mode = 2
+tooltip_text = "Wing area divided by wingspan."
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+text = "Mean chord"
+
+[node name="ChordValue" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=2033650463]
+unique_name_in_owner = true
+layout_mode = 2
+text = "n/a"
+
+[node name="LiftMaxName" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=753162057]
+layout_mode = 2
+tooltip_text = "Peak lift coefficient of the sweep, and the angle of attack it happens at."
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+text = "Max lift coefficient"
+
+[node name="LiftMaxValue" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=734737101]
+unique_name_in_owner = true
+layout_mode = 2
+text = "n/a"
+
+[node name="RatioName" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=1939227773]
+layout_mode = 2
+tooltip_text = "Highest lift to drag ratio of the sweep, and the angle of attack it happens at."
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+text = "Best lift/drag ratio"
+
+[node name="RatioValue" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=1324059522]
+unique_name_in_owner = true
+layout_mode = 2
+text = "n/a"
+
+[node name="GlideName" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=1983899012]
+layout_mode = 2
+tooltip_text = "Speed that gives the longest unpowered glide at this weight and altitude."
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+text = "Best glide speed"
+
+[node name="GlideValue" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=2006842647]
+unique_name_in_owner = true
+layout_mode = 2
+text = "n/a"
+
+[node name="SinkName" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=51213863]
+layout_mode = 2
+tooltip_text = "Descent rate while gliding at the best lift to drag ratio."
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+text = "Sink rate"
+
+[node name="SinkValue" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=588105323]
+unique_name_in_owner = true
+layout_mode = 2
+text = "n/a"
+
+[node name="StiffnessName" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=497855]
+layout_mode = 2
+tooltip_text = "Change in pitching moment coefficient per unit change in lift coefficient (dCm/dCL)."
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+text = "Pitch stiffness"
+
+[node name="StiffnessValue" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=1629597050]
+unique_name_in_owner = true
+layout_mode = 2
+text = "n/a"
+
+[node name="MarginName" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=1693047350]
+layout_mode = 2
+tooltip_text = "Distance from the center of gravity to the neutral point, as a percentage of the mean chord."
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+text = "Static margin"
+
+[node name="MarginValue" type="Label" parent="ScrollContent/GraphGrid/StatsPanel/StatsMargin/Metrics" unique_id=660681032]
+unique_name_in_owner = true
+layout_mode = 2
+text = "n/a"
+
+[connection signal="value_changed" from="ScrollContent/Conditions/SpeedField/TestingSpeed" to="." method="_on_testing_speed_value_changed"]
+[connection signal="value_changed" from="ScrollContent/Conditions/AltitudeField/StaticAltitude" to="." method="_on_altitude_value_changed"]
+[connection signal="value_changed" from="ScrollContent/Conditions/PointsField/SweepDatapoints" to="." method="_on_sweep_datapoints_value_changed"]
+[connection signal="pressed" from="ScrollContent/Conditions/Recalculate" to="." method="_on_recalculate_button_pressed"]

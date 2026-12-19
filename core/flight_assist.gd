@@ -394,8 +394,6 @@ func flight_assist(delta : float) -> void:
 	
 	control_command = control_command.clamp(Vector3(-1, -1, -1), Vector3(1, 1, 1))
 	
-	if enable_aoa_limiter:
-		control_command *= clamp(remap(abs(angle_of_attack), deg_to_rad(aoa_limit_end), deg_to_rad(aoa_limit_start), 0, 1), 0, 1)
 
 	if enable_aoa_limiter:
 		control_command *= clamp(remap(abs(angle_of_attack), deg_to_rad(aoa_limit_end), deg_to_rad(aoa_limit_start), 0, 1), 0, 1)

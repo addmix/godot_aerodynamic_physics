@@ -4,6 +4,7 @@ class_name FlightAssist
 
 var air_speed : float = 0.0
 var air_density : float = 1.0
+var dynamic_pressure : float = 0.0
 
 var angle_of_attack : float = 0.0
 var bank_angle : float = 0.0
@@ -15,8 +16,9 @@ var altitude : float = 0.0
 var linear_velocity : Vector3 = Vector3.ZERO
 var local_angular_velocity : Vector3 = Vector3.ZERO
 var global_transform : Transform3D = Transform3D()
-##The load the airframe is carrying, in g, along its own up. Written by the control component each step.
 var felt_load : float = 1.0
+var felt_acceleration : Vector3 = Vector3.UP * 9.81
+var control_component : AeroControlComponent
 
 var control_input := Vector3.ZERO
 var control_command := Vector3.ZERO
@@ -48,6 +50,11 @@ var angular_rate_error := Vector3.ZERO
 	set(value):
 		watch_resource(pitch_assist_pid, value)
 		pitch_assist_pid = value
+		emit_changed()
+@export var pitch_trim_curve : Curve:
+	set(value):
+		watch_resource(pitch_trim_curve, value)
+		pitch_trim_curve = value
 		emit_changed()
 ##If enabled, flight assist is enabled on the yaw (Y) axis.
 @export var enable_flight_assist_y : bool = true:
@@ -113,6 +120,38 @@ var angular_rate_error := Vector3.ZERO
 @export var aoa_limit_end : float = 25.0:
 	set(value):
 		aoa_limit_end = value
+		emit_changed()
+@export_subgroup("Sideslip Limiter")
+##If enabled, the flight assist resource will attempt to prevent sideslip from exceeding this limit.
+@export var enable_sideslip_limiter : bool = false:
+	set(value):
+		enable_sideslip_limiter = value
+		emit_changed()
+##Sideslip (degrees) that control authority begins to decrease.
+@export var sideslip_limit_start : float = 5.0:
+	set(value):
+		sideslip_limit_start = value
+		emit_changed()
+##Sideslip (degrees) that control authority is reduced to 0.
+@export var sideslip_limit_end : float = 10.0:
+	set(value):
+		sideslip_limit_end = value
+		emit_changed()
+@export_subgroup("Bank Limiter")
+##If enabled, the flight assist resource will attempt to prevent bank angle from exceeding this limit.
+@export var enable_bank_limiter : bool = false:
+	set(value):
+		enable_bank_limiter = value
+		emit_changed()
+##Bank angle (degrees) that control authority begins to decrease, relative to the measured acceleration/G-load.
+@export var bank_limit_start : float = 20.0:
+	set(value):
+		bank_limit_start = value
+		emit_changed()
+##Bank angle (degrees) that control authority is reduced to 0, relative to the measured acceleration/G-load.
+@export var bank_limit_end : float = 40.0:
+	set(value):
+		bank_limit_end = value
 		emit_changed()
 @export_subgroup("Control Adjustments")
 ##If enabled, the flight assist will scale its command as the dynamic pressure of the air changes, in an attempt to maintain a consistent control response despite changing airspeed or air density.
@@ -356,13 +395,22 @@ func flight_assist(delta : float) -> void:
 	#direction, so letting go of a pull asks the airframe to hold a g rather than to stop turning
 	var pitch_rate : float = angular_rates.x * control_input.x
 	
+	var pitch_trim : float = 0.0
+	
+	var requested_load : float = 0.0
 	if enable_g_limiter and !is_zero_approx(air_speed):
-		var limit := g_limit_at(air_speed)
 		var gravity_direction := Vector3(0, -1, 0)
-		var zero_effort_g_force : float = global_transform.basis.y.dot(gravity_direction)
+		#TODO: fix/cleanup usage of this zero_effort_g_force factor.
+		var zero_effort_g_force : float = -global_transform.basis.y.dot(gravity_direction)
+		var g_limit_at_speed := g_limit_at(air_speed)
+		#pitch down = negative g limit
+		if control_input.x < 0.0:
+			g_limit_at_speed = min(g_limit_at_speed, negative_g_limit)
 		
-		var load_per_control_unit : float = limit - 1.0 if control_input.x >= 0.0 else negative_g_limit + 1.0
-		var requested_load : float = 1.0 + control_input.x * load_per_control_unit
+		#The amount of Gs needed to pull to hit the limiter
+		var load_budget : float = g_limit_at_speed - zero_effort_g_force * sign(control_input.x)
+		
+		requested_load = -zero_effort_g_force + control_input.x * load_budget
 		#only under the request: a term that pulls down as well leaves the airframe under the load it was asked to keep, which at low
 		#speed is a pushover into negative g
 		var load_error : float = maxf(0.0, requested_load - felt_load)
@@ -373,8 +421,11 @@ func flight_assist(delta : float) -> void:
 		#division turning that nothing into the maximum every frame
 		var rate_speed := maxf(air_speed, min_accounted_airspeed)
 		pitch_rate = clampf((commanded_load + zero_effort_g_force) * 9.81 / rate_speed, -angular_rates.x, angular_rates.x)
-	#g limit
 	
+	if pitch_trim_curve:
+		pitch_trim = pitch_trim_curve.sample(dynamic_pressure) * (requested_load - 1.0) * abs(cos(bank_angle))
+	
+	#g limit
 	angular_rate_error = Vector3(pitch_rate, angular_rates.y * control_input.y, angular_rates.z * control_input.z) - local_angular_velocity
 	
 	#this is added to update/apply input changes from previous steps, such as target_direction
@@ -392,11 +443,26 @@ func flight_assist(delta : float) -> void:
 		control_command *= FlightAssist.get_control_adjustment_factor(air_speed, air_density, tuned_airspeed, tuned_density,
 			min_accounted_airspeed, min_accounted_air_density)
 	
+	#add trim after dynamic pressure adjustments
+	control_command.x += pitch_trim
+	
 	control_command = control_command.clamp(Vector3(-1, -1, -1), Vector3(1, 1, 1))
 	
 	# only apply AOA limiter on control commands that push AOA higher. This allows commands in the opposite direction.
 	if enable_aoa_limiter and sign(control_command.x) == sign(angle_of_attack):
 		control_command *= clamp(remap(abs(angle_of_attack), deg_to_rad(aoa_limit_end), deg_to_rad(aoa_limit_start), 0, 1), 0, 1)
+	
+	if enable_sideslip_limiter:
+		var airflow : Vector3 = -linear_velocity
+		var sideslip_angle : float = atan2(-airflow.dot(global_transform.basis.x), airflow.dot(global_transform.basis.z))
+		#only clamp input that would go deeper into the limiter
+		if sign(control_command.y) == sign(sideslip_angle):
+			control_command.y *= clamp(remap(abs(sideslip_angle), deg_to_rad(sideslip_limit_end), deg_to_rad(sideslip_limit_start), 0, 1), 0, 1)
+	
+	#bank angle is relative to the felt acceleration/g force of the aerobody
+	if enable_bank_limiter and !felt_acceleration.is_zero_approx() and sign(control_command.z) == sign(bank_angle):
+		var load_tilt := global_transform.basis.y.angle_to(felt_acceleration.normalized())
+		control_command.z *= clamp(remap(load_tilt, deg_to_rad(bank_limit_end), deg_to_rad(bank_limit_start), 0, 1), 0, 1)
 
 static func get_control_adjustment_factor(speed : float, density : float, tuned_speed : float = 100.0, tuned_density : float = 1.222, min_accounted_speed : float = 0.75, min_accounted_density : float = 0.02) -> float:
 	#control authority follows dynamic pressure, ½ρV², so the factor takes the air back to the pressure the assist was

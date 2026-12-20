@@ -73,6 +73,7 @@ func update_flight_assist(delta : float) -> void:
 	flight_assist.throttle_command = get_control_command("throttle")
 	flight_assist.air_speed = aero_body.air_speed
 	flight_assist.air_density = aero_body.air_density
+	flight_assist.dynamic_pressure = aero_body.dynamic_pressure
 	flight_assist.angle_of_attack = aero_body.angle_of_attack
 	#the transform the forces were last worked out against, which is the attitude a sweep flies even though the body it copied is
 	#still sitting where the scene left it
@@ -80,6 +81,7 @@ func update_flight_assist(delta : float) -> void:
 	#the load the airframe feels in g, taken from the body because it is what knows its own acceleration and the local gravity
 	#acting on it: sitting on its wheels that reads one g, where the wings' share alone reads nothing
 	flight_assist.felt_load = aero_body.g_force.dot(aero_body.get_cached_global_basis().y) / 9.81
+	flight_assist.felt_acceleration = aero_body.g_force
 	flight_assist.altitude = aero_body.altitude
 	flight_assist.heading = aero_body.heading
 	flight_assist.bank_angle = aero_body.bank_angle

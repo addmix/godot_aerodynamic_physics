@@ -148,6 +148,8 @@ void AeroBody3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "air_density", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "", "get_air_density");
 	ClassDB::bind_method(D_METHOD("get_air_pressure"), &AeroBody3D::get_air_pressure);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "air_pressure", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "", "get_air_pressure");
+	ClassDB::bind_method(D_METHOD("get_dynamic_pressure"), &AeroBody3D::get_dynamic_pressure);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "dynamic_pressure", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "", "get_dynamic_pressure");
 	ClassDB::bind_method(D_METHOD("get_angle_of_attack"), &AeroBody3D::get_angle_of_attack);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "angle_of_attack", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "", "get_angle_of_attack");
 	ClassDB::bind_method(D_METHOD("get_sideslip_angle"), &AeroBody3D::get_sideslip_angle);
@@ -421,6 +423,7 @@ ForceAndTorque AeroBody3D::calculate_forces(double delta) {
 		
 		air_velocity = -get_linear_velocity_substep() + wind;
 		air_speed = air_velocity.length();
+		dynamic_pressure = 0.5 * air_density * air_speed * air_speed;
 		
 		//update mach each substep
 		if (AeroUnits::get_singleton()) mach = AeroUnits::get_singleton()->speed_to_mach_at_altitude(air_speed, altitude);
@@ -704,6 +707,7 @@ double AeroBody3D::get_air_speed() const {return air_speed;}
 double AeroBody3D::get_mach() const {return mach;}
 double AeroBody3D::get_air_density() const {return air_density;}
 double AeroBody3D::get_air_pressure() const {return air_pressure;}
+double AeroBody3D::get_dynamic_pressure() const {return dynamic_pressure;}
 double AeroBody3D::get_angle_of_attack() const {return angle_of_attack;}
 double AeroBody3D::get_sideslip_angle() const {return sideslip_angle;}
 double AeroBody3D::get_altitude() const {return altitude;}

@@ -79,6 +79,11 @@ min_integral = -0.1
 max_integral = 0.1
 metadata/_custom_type_script = "uid://b4xqlunpiyivk"
 
+[sub_resource type="Curve" id="Curve_pitchtrim"]
+_limits = [0.0, 1.0, 0.0, 210000.0]
+_data = [Vector2(6000, 0.22), 0.0, 0.0, 1, 1, Vector2(9421, 0.118), 0.0, 0.0, 1, 1, Vector2(17811, 0.0568), 0.0, 0.0, 1, 1, Vector2(26431, 0.0206), 0.0, 0.0, 1, 1, Vector2(37683, 0.0126), 0.0, 0.0, 1, 1, Vector2(73205, 0.0056), 0.0, 0.0, 1, 1, Vector2(122076, 0.0032), 0.0, 0.0, 1, 1, Vector2(200000, 0.0018), 0.0, 0.0, 1, 1]
+point_count = 8
+
 [sub_resource type="Resource" id="Resource_rj6ac"]
 script = ExtResource("3_qedox")
 i = 0.1
@@ -102,12 +107,18 @@ script = ExtResource("4_6jy66")
 max_angular_rates = Vector3(2, 1, 3)
 feed_forward = Vector3(0.7, 1.5, 1.5)
 pitch_assist_pid = SubResource("Resource_b1qmm")
+pitch_trim_curve = SubResource("Curve_pitchtrim")
 yaw_assist_pid = SubResource("Resource_y8hps")
 roll_assist_pid = SubResource("Resource_rj6ac")
 g_limit = 6.5
 g_limit_curve = SubResource("Curve_b1qmm")
 load_feedback = 0.25
-aoa_limit_start = 15.0
+aoa_limit_start = 20.0
+aoa_limit_end = 28.0
+sideslip_limit_start = 10.0
+sideslip_limit_end = 15.0
+bank_limit_start = 60.0
+bank_limit_end = 90.0
 bank_angle_pid = SubResource("Resource_eo8u4")
 heading_pid = SubResource("Resource_0euej")
 inclination_pid = SubResource("Resource_nb4wf")
@@ -245,11 +256,12 @@ min_value = Vector3(0, -0.785, 0)
 metadata/_custom_type_script = "uid://cblxodmmwvpt6"
 
 [sub_resource type="Curve" id="Curve_tscia"]
-_limits = [-1.44, 1.44, -180.0, 180.0]
-_data = [Vector2(-180, 0), 0.0, 0.08, 1, 1, Vector2(-172.5, 0.6), 0.08, 0.0, 1, 0, Vector2(-135, 0.6), 0.0, 0.0, 0, 0, Vector2(-45, -0.6), 0.0, 0.0, 0, 0, Vector2(-12, -0.96), 0.0, 0.08, 0, 1, Vector2(18, 1.44), 0.08, 0.0, 1, 0, Vector2(45, 0.6), 0.0, 0.0, 0, 0, Vector2(135, -0.6), 0.0, 0.0, 0, 0, Vector2(166.5, -1.08), 0.0, 0.08, 0, 1, Vector2(180, 0), 0.08, 0.0, 1, 1]
+_limits = [-1.41, 1.41, -180.0, 180.0]
+_data = [Vector2(-180, 0), 0.0, 0.0886792452830189, 1, 1, Vector2(-168.87, 0.9869999999999999), 0.0886792452830189, 0.0, 1, 0, Vector2(-135, 0.6), 0.0, 0.0, 0, 0, Vector2(-45, -0.6), 0.0, 0.0, 0, 0, Vector2(-15.9, -1.41), 0.0, 0.08867924528301885, 0, 1, Vector2(15.9, 1.41), 0.08867924528301885, 0.0, 1, 0, Vector2(45, 0.6), 0.0, 0.0, 0, 0, Vector2(135, -0.6), 0.0, 0.0, 0, 0, Vector2(168.87, -0.9869999999999999), 0.0, 0.0886792452830189, 0, 1, Vector2(180, 0), 0.0886792452830189, 0.0, 1, 1]
 point_count = 10
 script = ExtResource("12_cck4l")
-camber = 0.2
+lift_coefficient = 1.41
+lift_slope = 15.9
 metadata/_custom_type_script = "uid://cii4ohipynhcc"
 
 [sub_resource type="ManualAeroSurfaceConfig" id="Resource_yuw0c"]
@@ -305,15 +317,35 @@ max_value = Vector3(0.7, 0, 0)
 min_value = Vector3(-0.7, 0, 0)
 metadata/_custom_type_script = "uid://cblxodmmwvpt6"
 
+[sub_resource type="Curve" id="Curve_y8hps"]
+_limits = [-0.65, 0.65, -180.0, 180.0]
+_data = [Vector2(-180, 0), 0.0, 0.03080568720379151, 1, 1, Vector2(-165.23000000000002, 0.455), 0.03080568720379151, 0.0, 1, 0, Vector2(-135, 0.4), 0.0, 0.0, 0, 0, Vector2(-45, -0.4), 0.0, 0.0, 0, 0, Vector2(-21.1, -0.65), 0.0, 0.030805687203791468, 0, 1, Vector2(21.1, 0.65), 0.030805687203791468, 0.0, 1, 0, Vector2(45, 0.4), 0.0, 0.0, 0, 0, Vector2(135, -0.4), 0.0, 0.0, 0, 0, Vector2(165.23000000000002, -0.455), 0.0, 0.03080568720379151, 0, 1, Vector2(180, 0), 0.03080568720379151, 0.0, 1, 1]
+point_count = 10
+script = ExtResource("12_cck4l")
+lift_coefficient = 0.65
+lift_slope = 21.1
+post_stall_lift = 0.4
+metadata/_custom_type_script = "uid://cii4ohipynhcc"
+
+[sub_resource type="ManualAeroSurfaceConfig" id="ManualAeroSurfaceConfig_cck4l"]
+lift_aoa_curve = SubResource("Curve_y8hps")
+min_drag_coefficient = 0.005
+max_drag_coefficient = 0.4
+drag_aoa_curve = SubResource("Curve_cck4l")
+sweep_drag_multiplier_curve = SubResource("Curve_58hhq")
+drag_at_mach_multiplier_curve = SubResource("Curve_ryexn")
+
 [sub_resource type="AeroSurfaceConfig" id="Resource_esdxw"]
 chord = 2.3100000000000005
 span = 3.315000000000001
 
 [sub_resource type="Curve" id="Curve_e2ywv"]
-_limits = [-1.2, 1.2, -180.0, 180.0]
-_data = [Vector2(-180, 0), 0.0, 0.07999999999999999, 1, 1, Vector2(-169.5, 0.84), 0.07999999999999999, 0.0, 1, 0, Vector2(-135, 0.6), 0.0, 0.0, 0, 0, Vector2(-45, -0.6), 0.0, 0.0, 0, 0, Vector2(-15, -1.2), 0.0, 0.08, 0, 1, Vector2(15, 1.2), 0.08, 0.0, 1, 0, Vector2(45, 0.6), 0.0, 0.0, 0, 0, Vector2(135, -0.6), 0.0, 0.0, 0, 0, Vector2(169.5, -0.84), 0.0, 0.07999999999999999, 0, 1, Vector2(180, 0), 0.07999999999999999, 0.0, 1, 1]
+_limits = [-1.0, 1.0, -180.0, 180.0]
+_data = [Vector2(-180, 0), 0.0, 0.07142857142857134, 1, 1, Vector2(-170.2, 0.7), 0.07142857142857134, 0.0, 1, 0, Vector2(-135, 0.6), 0.0, 0.0, 0, 0, Vector2(-45, -0.6), 0.0, 0.0, 0, 0, Vector2(-14, -1), 0.0, 0.07142857142857142, 0, 1, Vector2(14, 1), 0.07142857142857142, 0.0, 1, 0, Vector2(45, 0.6), 0.0, 0.0, 0, 0, Vector2(135, -0.6), 0.0, 0.0, 0, 0, Vector2(170.2, -0.7), 0.0, 0.07142857142857134, 0, 1, Vector2(180, 0), 0.07142857142857134, 0.0, 1, 1]
 point_count = 10
 script = ExtResource("12_cck4l")
+lift_coefficient = 1.0
+lift_slope = 14.0
 metadata/_custom_type_script = "uid://cii4ohipynhcc"
 
 [sub_resource type="ManualAeroSurfaceConfig" id="Resource_3hig3"]
@@ -578,12 +610,12 @@ show_debug = true
 transform = Transform3D(0.995718, 0, -0.0924481, 0, 1, 0, 0.0924481, 0, 0.995718, 2.27428, -0.179822, 7.84904)
 
 [node name="ElevonR" type="ManualAeroSurface3D" parent="ElevonRControl" index="3" unique_id=67091823]
-manual_config = SubResource("Resource_yuw0c")
+manual_config = SubResource("ManualAeroSurfaceConfig_cck4l")
 wing_config = SubResource("Resource_esdxw")
 omit_from_debug = true
 debug_scale = 0.2
 show_debug = true
-transform = Transform3D(0.713312, 0, -0.700847, 0, 1, 0, 0.700847, 0, 0.713312, 0.959123, 0, -0.058907)
+transform = Transform3D(0.713312, 0, -0.7008469999999999, 0, 1, 0, 0.7008469999999999, 0, 0.713312, 0.995392155697544, 0, 0.3317321929401169)
 
 [node name="ElevonRControlMirror" type="AeroInfluencer3D" parent="." index="10" unique_id=1332928070]
 mirror_axis = 1
@@ -594,12 +626,12 @@ show_debug = true
 transform = Transform3D(-0.995718, 0, 0.0924481, 0, 1, 0, 0.0924481, 0, 0.995718, -2.27428, -0.179822, 7.84904)
 
 [node name="ElevonR" type="ManualAeroSurface3D" parent="ElevonRControlMirror" index="3" unique_id=361122710]
-manual_config = SubResource("Resource_yuw0c")
+manual_config = SubResource("ManualAeroSurfaceConfig_cck4l")
 wing_config = SubResource("Resource_esdxw")
 omit_from_debug = true
 debug_scale = 0.2
 show_debug = true
-transform = Transform3D(0.713312, 0, -0.700847, 0, 1, 0, 0.700847, 0, 0.713312, 0.959123, 0, -0.058907)
+transform = Transform3D(0.713312, 0, -0.7008469999999999, 0, 1, 0, 0.7008469999999999, 0, 0.713312, 0.995392155697544, 0, 0.3317321929401169)
 
 [node name="VerticalStabR" type="ManualAeroSurface3D" parent="." index="11" unique_id=1285548420]
 manual_config = SubResource("Resource_3hig3")

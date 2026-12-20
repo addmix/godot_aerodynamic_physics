@@ -119,6 +119,7 @@ private:
 	double altitude = 0;
 	double air_density = 1.225;
 	double air_pressure = 101325.0;
+	double dynamic_pressure = 0;
 	
 	Vector3 relative_position = Vector3();
 	Vector3 drag_direction = Vector3();
@@ -236,6 +237,7 @@ public:
 	double get_mach() const;
 	double get_air_density() const;
 	double get_air_pressure() const;
+	double get_dynamic_pressure() const;
 	double get_angle_of_attack() const;
 	double get_sideslip_angle() const;
 	double get_altitude() const;

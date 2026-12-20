@@ -394,8 +394,8 @@ func flight_assist(delta : float) -> void:
 	
 	control_command = control_command.clamp(Vector3(-1, -1, -1), Vector3(1, 1, 1))
 	
-
-	if enable_aoa_limiter:
+	# only apply AOA limiter on control commands that push AOA higher. This allows commands in the opposite direction.
+	if enable_aoa_limiter and sign(control_command.x) == sign(angle_of_attack):
 		control_command *= clamp(remap(abs(angle_of_attack), deg_to_rad(aoa_limit_end), deg_to_rad(aoa_limit_start), 0, 1), 0, 1)
 
 static func get_control_adjustment_factor(speed : float, density : float, tuned_speed : float = 100.0, tuned_density : float = 1.222, min_accounted_speed : float = 0.75, min_accounted_density : float = 0.02) -> float:

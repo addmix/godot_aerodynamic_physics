@@ -32,29 +32,12 @@ func begin(aircraft : AeroBody3D, altitude : float, density : float, pressure : 
 	#of the frame's way: it does not process, show or collide with anything
 	copy.process_mode = Node.PROCESS_MODE_DISABLED
 
-	#the nodes the sweeps reach into are gathered here, on the main thread: a thread may not search the scene
-	#itself. the thrusters are the influencers that also carry a throttle, so the one search covers both
-	var influencers : Array[AeroInfluencer3D] = []
-	var thrusters : Array[AeroThruster3D] = []
-	for node : Node in copy.find_children("*", "AeroInfluencer3D", true, false):
-		var influencer := node as AeroInfluencer3D
-		influencers.append(influencer)
-		if influencer is AeroThruster3D: thrusters.append(influencer)
+	#the aircraft as a test flies it is gathered here, on the main thread: a thread may not search the scene itself
+	airframe = TestAirframe.of(copy, altitude, density, pressure)
 
 	#the copy is only ever read by the worker, where a signal can neither be inspected nor emitted: its parts are
 	#silenced so the sweeps' surface moves and propeller phasing do not announce a flight model change
-	for influencer : AeroInfluencer3D in influencers: influencer.suppress_flight_model_changed = true
-
-	airframe = TestAirframe.new()
-	airframe.body = copy
-	airframe.influencers = influencers
-	airframe.thrusters = thrusters
-	airframe.control = TestAirframe.control_component(copy)
-	#the inertia is read here, on the main thread: a worker asking for it waits about a second a call
-	airframe.inertia = copy.get_moment_of_inertia()
-	airframe.altitude = altitude
-	airframe.density = density
-	airframe.pressure = pressure
+	for influencer : AeroInfluencer3D in airframe.influencers: influencer.suppress_flight_model_changed = true
 
 	task = WorkerThreadPool.add_task(_run, false, "wind tunnel sweeps")
 

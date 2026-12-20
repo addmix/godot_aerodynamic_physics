@@ -1,8 +1,8 @@
 @tool
 extends MarginContainer
 ##The control response tab: its conditions, its charts and the row of breakdowns across the aircraft's own
-#regime. The widgets say what the tests are flown from, the dock keeps what they say as fields so no test
-#reads a widget from its own thread, and the charts take the room the dock leaves them.
+##regime. The widgets say what the tests are flown from, the dock keeps what they say as fields so no test
+##reads a widget from its own thread, and the charts take the room the dock leaves them.
 
 func wind_tunnel() -> WindTunnelDock:
 	var node : Node = self

@@ -1,8 +1,8 @@
 @tool
 extends AeroGraphTest
 ##The most load the wing can hold at each speed in this air, against the limit it is asked to pull. The corner
-#where the wing first holds the limit is marked in white, which is the color the row puts on it: below it the
-#wing cannot reach the limit at all, whatever the gains are. Drawn from the response measurement.
+##where the wing first holds the limit is marked in white, which is the color the row puts on it: below it the
+##wing cannot reach the limit at all, whatever the gains are. Drawn from the response measurement.
 
 var response : AeroGraphTest
 

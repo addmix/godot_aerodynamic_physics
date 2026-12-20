@@ -1,8 +1,8 @@
 @tool
 extends ScrollContainer
 ##The static analysis tab: its conditions, its charts and its metrics panel. The widgets say what the dock is
-#flown at, the dock is flown at what the widgets say, and the charts take the room the dock leaves them.
-#What each chart draws is its own script's business.
+##flown at, the dock is flown at what the widgets say, and the charts take the room the dock leaves them.
+##What each chart draws is its own script's business.
 
 func wind_tunnel() -> WindTunnelDock:
 	var node : Node = self

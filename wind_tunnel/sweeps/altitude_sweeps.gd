@@ -1,7 +1,7 @@
 extends RefCounted
 class_name AeroAltitudeSweeps
 ##The altitude ladder: what the aircraft does at every altitude the dock handed over, so the numbers that change
-#with height are read at once rather than one altitude at a time.
+##with height are read at once rather than one altitude at a time.
 
 #the ladder of altitudes the speed envelope is flown through, with the air at each of them, handed over by the dock
 const ENVELOPE_ALTITUDE_FLOOR := 0.0
@@ -44,7 +44,7 @@ static func altitude_sweep(airframe : TestAirframe, ladder : AltitudeLadder, loa
 		var height_sound : float = ladder.sound_speeds[index]
 
 		#the fastest level flight there, which is also the bound the turn numbers are read inside
-		var fastest : float = AeroSweeps.level_speed(airframe, height_density, height_pressure, height_sound, weight)
+		var fastest : float = AeroAnalysis.level_speed(airframe, height_density, height_pressure, height_sound, weight)
 		var columns := altitude_columns(airframe, height_density, height_pressure, height_sound, weight, fastest, load_limit, points)
 
 		#the best climb there, which is the most power level flight has left over at any speed, read off a curve

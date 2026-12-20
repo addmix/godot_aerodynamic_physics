@@ -5,7 +5,8 @@ class_name TestAirframe
 ##
 ##It lives on the worker thread, so nothing here may search the scene or ask a node for its script: the nodes are
 ##gathered by the caller on the main thread, and the air the tests are declared to fly in comes in as fields set
-##once, before the run starts.
+##once, before the run starts. of() is the gathering done for a caller, which is why it may run on the main
+##thread only.
 
 const AIR_DIRECTION := Vector3(0, 0, 1)
 const THROTTLE_AXIS := "throttle"
@@ -56,6 +57,28 @@ static func control_component(body : AeroBody3D) -> AeroControlComponent:
 		if child is AeroControlComponent: return child
 
 	return null
+
+#the aircraft as a test flies it, read off the aircraft itself: for a tool that runs on the main thread and needs one
+#answer now rather than a whole sweep. the scenes are searched here, so a worker thread may never call this
+static func of(body : AeroBody3D, altitude : float, density : float, pressure : float) -> TestAirframe:
+	var airframe := TestAirframe.new()
+	if body == null: return airframe
+
+	airframe.body = body
+	for node : Node in body.find_children("*", "AeroInfluencer3D", true, false):
+		var influencer := node as AeroInfluencer3D
+		if influencer == null: continue
+
+		airframe.influencers.append(influencer)
+		var thruster := influencer as AeroThruster3D
+		if thruster: airframe.thrusters.append(thruster)
+
+	airframe.control = control_component(body)
+	airframe.inertia = body.get_moment_of_inertia()
+	airframe.altitude = altitude
+	airframe.density = density
+	airframe.pressure = pressure
+	return airframe
 
 #the force and torque on the aircraft flying one attitude at one speed through one air. the arguments are the
 #whole simulation state: nothing is read from the body's own transform or position

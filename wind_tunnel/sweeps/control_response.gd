@@ -44,13 +44,6 @@ class Deflection:
 	var surface := ""
 	var points := PackedVector2Array()
 
-#what a limit curve is written from: the one coefficient of the wing's own load line and the range it was
-#measured over, rather than every sample of it
-class LoadFit:
-	var k := 0.0
-	var slowest := 0.0
-	var fastest := 0.0
-
 #the whole tab's measurement: the airframe's own answer to its controls, a step of one axis at the chosen speed,
 #once at each pressure across the aircraft's own regime, and the wing's own load line against the limit
 class ResponseResult:
@@ -61,7 +54,7 @@ class ResponseResult:
 	var deflections : Array[Deflection] = []
 	var regime := Vector2(NAN, NAN)
 	var load_ceiling := PackedVector2Array()
-	var load_fit : LoadFit = null
+	var load_fit : AeroAnalysis.LoadFit = null
 	var corner_index := 0
 	var conditions := PackedVector2Array()
 	var chosen : Trace = null
@@ -78,10 +71,6 @@ const SETTLE_STEP := 10.0
 
 #how far a surface has to be deflected by a step before its response is worth drawing
 const MIN_MOVED_DEFLECTION := 0.5
-
-#how close the speed the wing first holds the load limit at has to be walked in before it is good enough, in
-#meters a second
-const CORNER_TOLERANCE := 0.25
 
 #how long a step is flown for: long enough for a quick rate to peak and settle and for what is left over to show,
 #short enough to wait for
@@ -293,14 +282,14 @@ static func response(airframe : TestAirframe, axis : String, chosen_speed : floa
 	#an aircraft with no assist has no step in it: the airframe's answer is all there is to draw
 	if not airframe.control.flight_assist: return result
 
-	var weight : float = airframe.body.mass * AeroSweeps.GRAVITY
+	var weight : float = airframe.body.mass * AeroAnalysis.GRAVITY
 	var regime := response_regime(airframe, weight, density, pressure, sound_speed)
 	var limit : float = airframe.control.flight_assist.g_limit
 	var top_speed : float = chosen_speed * 1.5
 	if not is_nan(regime.y): top_speed = sqrt(2.0 * regime.y / density)
 
 	#the speed the wing first holds the limit at in this air is the middle of the row, so it gets a graph of its own
-	var corner := load_corner(airframe, top_speed, limit, density, pressure)
+	var corner := AeroAnalysis.load_corner(airframe, top_speed, limit, density, pressure)
 	var conditions := response_conditions(regime, corner, density, chosen_speed, pressure_count, skip_lowest)
 
 	#the chosen speed first, then one step at each pressure across the regime
@@ -319,8 +308,8 @@ static func response(airframe : TestAirframe, axis : String, chosen_speed : floa
 	#white. the copy is put back first, because a step leaves the surfaces deflected and the sweep would read the
 	#wing with them still down
 	reset_response(airframe)
-	result.load_ceiling = load_ceiling_curve(airframe, top_speed, limit, density, pressure)
-	result.load_fit = load_fit(result.load_ceiling, top_speed)
+	result.load_ceiling = AeroAnalysis.load_ceiling_samples(airframe, top_speed, limit, density, pressure)
+	result.load_fit = AeroAnalysis.load_fit(result.load_ceiling, top_speed)
 	return result
 
 #where the corner sits in the row: the condition flown exactly at it, or the side of the row it falls outside of,
@@ -351,8 +340,8 @@ static func reset_response(airframe : TestAirframe) -> void:
 #just carries it, to the fastest, where the throttle runs out
 static func response_regime(airframe : TestAirframe, weight : float, density : float, pressure : float, sound_speed : float) -> Vector2:
 	var held := airframe.hold_open_throttle()
-	var fastest := AeroSweeps.level_speed(airframe, density, pressure, sound_speed, weight)
-	var slowest := AeroSweeps.carrying_speed(airframe, density, pressure, weight, 300.0 if is_nan(fastest) else fastest)
+	var fastest := AeroAnalysis.level_speed(airframe, density, pressure, sound_speed, weight)
+	var slowest := AeroAnalysis.carrying_speed(airframe, density, pressure, weight, 300.0 if is_nan(fastest) else fastest)
 	airframe.restore_throttle(held)
 
 	if is_nan(slowest) or is_nan(fastest) or fastest <= slowest: return Vector2(NAN, NAN)
@@ -396,112 +385,6 @@ static func response_conditions(regime : Vector2, corner_speed : float, density 
 	if skip_lowest > 0 and conditions.size() > 1: conditions = conditions.slice(mini(skip_lowest, conditions.size() - 1))
 
 	return conditions
-
-#the most load factor the wing can hold at one speed in this air: the peak normal force of an angle of attack
-#sweep over the aircraft's weight, walked in between samples so the answer does not step with their spacing
-static func load_at(airframe : TestAirframe, speed : float, density : float, pressure : float) -> float:
-	if not airframe.body or speed <= 0.0: return 0.0
-
-	var weight : float = airframe.body.mass * AeroSweeps.GRAVITY
-	if weight <= 0.0: return 0.0
-
-	var samples := 12
-	var gap : float = (AeroSweeps.TURN_ALPHA_LIMIT - AeroSweeps.TURN_ALPHA_FLOOR) / float(samples - 1)
-	var best := 0.0
-	var best_alpha : float = AeroSweeps.TURN_ALPHA_FLOOR
-	for sample : int in samples:
-		var alpha : float = lerpf(AeroSweeps.TURN_ALPHA_FLOOR, AeroSweeps.TURN_ALPHA_LIMIT, sample / float(samples - 1))
-		var load : float = airframe.force_on_level_attitude(alpha, speed, density, pressure).x / weight
-		if load > best:
-			best = load
-			best_alpha = alpha
-
-	return maxf(best, AeroSweeps.load_peak_between(airframe, speed, density, pressure, weight,
-		maxf(best_alpha - gap, AeroSweeps.TURN_ALPHA_FLOOR), minf(best_alpha + gap, AeroSweeps.TURN_ALPHA_LIMIT)))
-
-#the speed the wing first holds the limit at in this air, walked in on: below it the airframe is what stops the
-#pull, so nothing above it needs another sample of the same flat line
-static func load_corner(airframe : TestAirframe, fastest : float, limit : float, density : float, pressure : float) -> float:
-	if not airframe.body or fastest <= 0.0 or limit <= 0.0: return NAN
-
-	var slowest : float = fastest * 0.15
-	if load_at(airframe, slowest, density, pressure) >= limit: return slowest
-	if load_at(airframe, fastest, density, pressure) < limit: return NAN
-
-	var low := slowest
-	var high := fastest
-	while high - low > CORNER_TOLERANCE:
-		var middle := (low + high) * 0.5
-		if load_at(airframe, middle, density, pressure) >= limit: high = middle
-		else: low = middle
-
-	return high
-
-#the wing's load against speed in this air, from the bottom of the range up to the corner
-static func load_ceiling_curve(airframe : TestAirframe, fastest : float, limit : float, density : float,
-		pressure : float, steps := 24) -> PackedVector2Array:
-	var curve := PackedVector2Array()
-	if not airframe.body or fastest <= 0.0: return curve
-
-	var slowest : float = fastest * 0.15
-	var corner := load_corner(airframe, fastest, limit, density, pressure)
-	var top : float = corner if not is_nan(corner) else fastest
-	for index : int in steps:
-		var speed : float = lerpf(slowest, top, index / float(steps - 1))
-		curve.append(Vector2(speed, load_at(airframe, speed, density, pressure)))
-
-	return curve
-
-#the wing's own load line is a parabola through the origin, n = k V^2, one lift coefficient on one wing at every
-#speed. what a limit curve needs from it is that coefficient and the range it was measured over, not every sample
-#of it, so a whole line comes down to two points with that slope as their tangent. least squares through the
-#origin, so one sample reading a little high or low does not move the whole line
-static func load_fit(ceiling : PackedVector2Array, fastest : float) -> LoadFit:
-	if ceiling.size() < 2 or is_nan(fastest) or fastest <= 0.0: return null
-
-	var top := 0.0
-	var bottom := 0.0
-	for point : Vector2 in ceiling:
-		top += point.y * point.x * point.x
-		bottom += point.x * point.x * point.x * point.x
-	if bottom <= 0.0: return null
-
-	var fit := LoadFit.new()
-	fit.k = top / bottom
-	fit.slowest = ceiling[0].x
-	fit.fastest = fastest
-	return fit
-
-#the angle of attack that carries the aircraft at this speed, in degrees: the attitude a pull starts from, since
-#a real one begins trimmed rather than at a level attitude with no angle at all
-static func trim_angle(airframe : TestAirframe, speed : float, density : float, pressure : float) -> float:
-	var weight : float = airframe.body.mass * AeroSweeps.GRAVITY
-	if weight <= 0.0 or speed <= 0.0: return 0.0
-
-	var low := AeroSweeps.TURN_ALPHA_FLOOR
-	var high := AeroSweeps.TURN_ALPHA_LIMIT
-	var low_load : float = airframe.level_reading(low, speed, density, pressure, weight).x
-	var high_load : float = airframe.level_reading(high, speed, density, pressure, weight).x
-	if is_nan(low_load) or is_nan(high_load): return 0.0
-	if low_load >= 1.0: return low
-	if high_load < 1.0: return high
-
-	for step : int in AeroSweeps.TRIM_STEPS:
-		if is_zero_approx(high_load - low_load): break
-
-		var alpha : float = lerpf(low, high, clampf((1.0 - low_load) / (high_load - low_load), 0.0, 1.0))
-		var load : float = airframe.level_reading(alpha, speed, density, pressure, weight).x
-		if is_nan(load): return alpha
-		if absf(load - 1.0) <= AeroSweeps.TRIM_LOAD_TOLERANCE: return alpha
-
-		if load < 1.0:
-			low = alpha
-			low_load = load
-		else:
-			high = alpha
-			high_load = load
-
-	return (low + high) * 0.5
 
 #how a condition's load answers the limit: how long it took to get there, how far over it went, when it last
 #left the band around it, and how much of the run was spent on the wrong side. the last one is signed, so a
@@ -554,4 +437,4 @@ static func condition_color(index : int, below : int, above : int) -> Color:
 static func response_step(airframe : TestAirframe, axis : String, seconds : float, speed : float) -> Trace:
 	reset_response(airframe)
 	return simulate_step_response(airframe.body, airframe.control, axis, seconds, speed, airframe.altitude,
-		airframe.inertia, trim_angle(airframe, speed, airframe.density, airframe.pressure))
+		airframe.inertia, AeroAnalysis.trim_angle(airframe, speed, airframe.density, airframe.pressure))

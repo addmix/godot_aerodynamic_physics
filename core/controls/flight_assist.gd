@@ -56,6 +56,8 @@ var angular_rate_error := Vector3.ZERO
 		watch_resource(pitch_trim_curve, value)
 		pitch_trim_curve = value
 		emit_changed()
+##Fits [member pitch_trim_curve] to the airframe this assist is on: the trim each g above level flight takes at a pressure.
+@export_tool_button("Write the pitch trim", "Curve") var write_pitch_trim_curve_button = write_pitch_trim_curve
 ##If enabled, flight assist is enabled on the yaw (Y) axis.
 @export var enable_flight_assist_y : bool = true:
 	set(value):
@@ -94,6 +96,7 @@ var angular_rate_error := Vector3.ZERO
 		watch_resource(g_limit_curve, value)
 		g_limit_curve = value
 		emit_changed()
+@export_tool_button("Write the load ceiling", "Curve") var write_g_limit_curve_button = write_g_limit_curve
 ##Maximum allowable negative G-force.
 @export var negative_g_limit : float = 3.0:
 	set(value):
@@ -183,6 +186,45 @@ var angular_rate_error := Vector3.ZERO
 	set(value):
 		control_rotation = value
 		emit_changed()
+
+#fits the limiter's ceiling to the airframe this assist is on and puts it in place, a tenth under the wing's own line so the
+#limiter asks for nothing the airframe cannot hold
+func write_g_limit_curve() -> void:
+	if control_component == null or control_component.aero_body == null:
+		print("The load ceiling is read from an airframe, so the assist has to be on one.")
+		return
+
+	var body : AeroBody3D = control_component.aero_body
+	var altitude : float = body.global_position.y
+	var airframe := TestAirframe.of(body, altitude, AeroUnits.get_density_at_altitude(altitude), AeroUnits.get_pressure_at_altitude(altitude))
+	var curve := AeroAnalysis.load_ceiling_curve(airframe, g_limit)
+	if curve: assume_curve("g_limit_curve", curve)
+	else: print("The airframe's load line could not be read.")
+
+#fits the trim each g above level flight takes to the airframe this assist is on and puts it in place
+func write_pitch_trim_curve() -> void:
+	if control_component == null or control_component.aero_body == null:
+		print("The trim is read from an airframe, so the assist has to be on one.")
+		return
+
+	var body : AeroBody3D = control_component.aero_body
+	var altitude : float = body.global_position.y
+	var airframe := TestAirframe.of(body, altitude, AeroUnits.get_density_at_altitude(altitude), AeroUnits.get_pressure_at_altitude(altitude))
+	var curve := AeroAnalysis.pitch_trim_curve(airframe)
+	if curve: assume_curve("pitch_trim_curve", curve)
+	else: print("The airframe's trim could not be read.")
+
+#one undoable edit, so a curve that is not wanted is one undo away from gone
+func assume_curve(property : String, curve : Curve) -> void:
+	if Engine.is_editor_hint():
+		var undo := EditorInterface.get_editor_undo_redo()
+		undo.create_action("Write " + property.replace("_", " "))
+		undo.add_do_property(self, property, curve)
+		undo.add_undo_property(self, property, get(property))
+		undo.commit_action()
+	else:
+		set(property, curve)
+	emit_changed()
 
 #a PID or a curve is a resource of its own, and an edit inside one has to reach whoever is listening to the assist
 func watch_resource(previous : Resource, next : Resource) -> void:

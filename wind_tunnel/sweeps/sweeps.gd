@@ -1,9 +1,10 @@
 extends RefCounted
 class_name AeroSweeps
-##The questions more than one test asks of an aircraft, as static functions with explicit arguments: the static
-##analysis sweeps, the level flight solvers, one Mach of the turn sweep as a column, the metrics read from a
-##column, and the arithmetic they share. Nothing here touches a graph, a label or the editor; the aircraft comes
-##in as a TestAirframe and the air it is flown in comes in as numbers.
+##The tests more than one chart asks of an aircraft, as static functions with explicit arguments: the static
+##analysis sweeps, one Mach of the turn sweep as a column, and the metrics and arithmetic the turn charts are
+##read from. The physics the tests share — loads, trims, level flight, the envelope — lives in AeroAnalysis.
+##Nothing here touches a graph, a label or the editor; the aircraft comes in as a TestAirframe and the air it
+##is flown in comes in as numbers.
 ##
 ##What a function answers is a typed class, so a call reads as what it does and nothing has to be found under a
 ##string key.
@@ -12,24 +13,20 @@ class_name AeroSweeps
 const ALPHA_SWEEP_LIMIT := 180.0
 const BETA_SWEEP_LIMIT := 45.0
 const ROLL_SWEEP_LIMIT := 180.0
-const GRAVITY := 9.81
+const GRAVITY := AeroAnalysis.GRAVITY
 
 #how the turn sweep is flown: the angle of attack is swept up to this to find the lift limit, and from this
 #floor, because the wing carries the aircraft's weight at a negative angle at speed and a grid starting at zero
 #cannot bracket that crossing
-const TURN_ALPHA_LIMIT := 30.0
-const TURN_ALPHA_FLOOR := -10.0
+const TURN_ALPHA_LIMIT := AeroAnalysis.ALPHA_LIMIT
+const TURN_ALPHA_FLOOR := AeroAnalysis.ALPHA_FLOOR
 #how many times an angle or a speed is walked in, and how close it has to come before it is taken
-const TRIM_STEPS := 4
-const TRIM_LOAD_TOLERANCE := 0.002
-const POWER_STEPS := 4
-const POWER_TOLERANCE := 0.02
-const CARRYING_SPEED_TOLERANCE := 0.5
+const TRIM_STEPS := AeroAnalysis.TRIM_STEPS
+const TRIM_LOAD_TOLERANCE := AeroAnalysis.TRIM_LOAD_TOLERANCE
+const POWER_TOLERANCE := AeroAnalysis.POWER_TOLERANCE
 #how far above the slowest flying speed the first column of a sweep is laid, so a rounding on the boundary
 #cannot hand the chart a column it cannot fly
 const CARRYING_SPEED_MARGIN := 1.002
-#how many times the top of the lift curve is walked in between the samples either side of it
-const LIFT_PEAK_STEPS := 2
 #how many times the best sustained turn is walked in around the best sampled one, and how far either side of it
 #the top of its curve is read, in Mach
 const SUSTAINED_SEARCH_STEPS := 4
@@ -38,21 +35,9 @@ const SUSTAINED_PEAK_REACH := 0.02
 const TURN_MACH_START := 0.2
 const TURN_MACH_LIMIT := 1.6
 const TURN_ALPHA_SAMPLES := 25
-#the envelope is searched by speed from below anything that flies to well past the speed of sound: a slow
-#airframe runs out of speed below the first Mach step, and a fast one keeps going above the last
-const ENVELOPE_SPEED_FLOOR := 20.0
-const ENVELOPE_SPEED_STEPS := 24
-const ENVELOPE_MACH_LIMIT := 3.0
 
 
-#the static analysis: every curve its graphs draw, the numbers the metrics are read from, and the reference
-#dimensions the coefficients were taken against
-class StaticAnalysis:
-	var alpha : AlphaSweep
-	var beta : BetaSweep
-	var roll : RollSweep
-	var metrics : StaticMetrics
-	var reference : TestAirframe.ReferenceDimensions
+#the answers, as one typed class per question
 
 #the lift, drag and moments across the angle of attack sweep
 class AlphaSweep:
@@ -120,26 +105,6 @@ class TurnMetrics:
 	var top := TurnPoint.new()
 	var thrust_to_weight := NAN
 
-
-#the static analysis, as every curve its graphs draw and the numbers under them
-static func static_analysis(airframe : TestAirframe, speed : float, density : float, pressure : float,
-		points : int, reference : TestAirframe.ReferenceDimensions) -> StaticAnalysis:
-	var result := StaticAnalysis.new()
-
-	#the dimensions the aircraft measures out to, kept on the result so the panel can show them
-	result.reference = airframe.measure_reference_dimensions(reference)
-
-	#the static sweeps leave the throttle closed, so the aircraft is put in the state that command holds it in
-	#before it is flown
-	airframe.reset_control_axes()
-	airframe.settle_controls()
-
-	result.alpha = fly_alpha_sweep(airframe, speed, density, pressure, points, result.reference)
-	result.beta = fly_beta_sweep(airframe, speed, density, pressure, points, result.reference)
-	result.roll = fly_roll_sweep(airframe, speed, density, pressure, points,
-		trim_alpha(airframe, result.alpha, speed, density, result.reference), result.reference)
-	result.metrics = measure_metrics(airframe, result.alpha, speed, density, result.reference)
-	return result
 
 #the lift, drag and moments across the angle of attack sweep
 static func fly_alpha_sweep(airframe : TestAirframe, speed : float, density : float, pressure : float,
@@ -325,126 +290,13 @@ static func measure_metrics(airframe : TestAirframe, alpha : AlphaSweep, speed :
 	return metrics
 
 
-#level flight
-
-#the power a level flight at one speed has left over: the angle of attack is the one carrying the weight, and
-#what the engine gives above the drag of flying there is what is left
-static func level_power(airframe : TestAirframe, speed : float, density : float, pressure : float, weight : float) -> float:
-	var lowest := airframe.level_reading(TURN_ALPHA_FLOOR, speed, density, pressure, weight)
-	var highest := airframe.level_reading(TURN_ALPHA_LIMIT, speed, density, pressure, weight)
-	if is_nan(lowest.x) or is_nan(highest.x): return NAN
-
-	#an aircraft that cannot carry its weight at the limit cannot fly here at all, and one that carries it even
-	#at the floor is already past the crossing, so neither has one to walk in
-	if highest.x < 1.0: return NAN
-	if lowest.x >= 1.0: return lowest.y
-
-	return level_power_between(airframe, speed, density, pressure, weight, TURN_ALPHA_FLOOR, lowest.x, TURN_ALPHA_LIMIT, highest.x)
-
-#the power left over at the angle that carries the aircraft's weight, walked in between two angles whose loads
-#bracket one g. the guess is interpolated from the two loads, and the next one from the result of that, so the
-#answer is the crossing itself rather than the sample or the chord nearest to it, and it does not move when the
-#grid of samples does
-static func level_power_between(airframe : TestAirframe, speed : float, density : float, pressure : float,
-		weight : float, low : float, low_load : float, high : float, high_load : float) -> float:
-	for step : int in TRIM_STEPS:
-		if is_zero_approx(high_load - low_load): break
-
-		var alpha : float = lerpf(low, high, clampf((1.0 - low_load) / (high_load - low_load), 0.0, 1.0))
-		var reading := airframe.level_reading(alpha, speed, density, pressure, weight)
-		if is_nan(reading.x): return NAN
-		if absf(reading.x - 1.0) <= TRIM_LOAD_TOLERANCE: return reading.y
-
-		if reading.x < 1.0:
-			low = alpha
-			low_load = reading.x
-		else:
-			high = alpha
-			high_load = reading.x
-
-	return airframe.level_reading((low + high) * 0.5, speed, density, pressure, weight).y
-
-#where the power left over runs out, between a speed that still has some and one that has none. the guess is
-#interpolated from the two powers and the next one from the result, so the crossing is walked in rather than
-#halved: a few flights instead of eight, and the answer is the crossing rather than somewhere inside the last
-#bracket
-static func power_crossing_speed(airframe : TestAirframe, holding : float, holding_power : float, spent : float,
-		spent_power : float, density : float, pressure : float, weight : float) -> float:
-	for step : int in POWER_STEPS:
-		if is_equal_approx(holding_power, spent_power): break
-
-		var speed : float = lerpf(holding, spent, clampf(holding_power / (holding_power - spent_power), 0.0, 1.0))
-		var power : float = level_power(airframe, speed, density, pressure, weight)
-		if is_nan(power): return speed
-		if absf(power) <= POWER_TOLERANCE: return speed
-
-		if power > 0.0:
-			holding = speed
-			holding_power = power
-		else:
-			spent = speed
-			spent_power = power
-
-	return (holding + spent) * 0.5
-
-#the fastest level flight one altitude allows: the speed where the power left over in level flight runs out
-static func level_speed(airframe : TestAirframe, density : float, pressure : float, sound_speed : float, weight : float) -> float:
-	#an aircraft still gaining energy at the top of the sweep is faster than the sweep can tell, so no number is
-	#reported rather than one the sweep chose. it is asked first, because those altitudes would otherwise pay
-	#for the whole scan to find nothing
-	if level_power(airframe, ENVELOPE_MACH_LIMIT * sound_speed, density, pressure, weight) >= 0.0: return NAN
-
-	var holding := NAN
-	var holding_power := NAN
-	var spent := NAN
-	var spent_power := NAN
-	var fastest : float = ENVELOPE_MACH_LIMIT * sound_speed
-
-	for index : int in ENVELOPE_SPEED_STEPS:
-		var speed : float = remap(index, 0, ENVELOPE_SPEED_STEPS - 1, ENVELOPE_SPEED_FLOOR, fastest)
-		var power : float = level_power(airframe, speed, density, pressure, weight)
-		if is_nan(power): continue
-
-		if power >= 0.0:
-			holding = speed
-			holding_power = power
-			continue
-
-		#too slow to hold level flight yet, so this is not the crossing the envelope is read at: the one higher up is
-		if is_nan(holding): continue
-		spent = speed
-		spent_power = power
-		break
-
-	if is_nan(holding): return NAN
-	#still gaining energy at the top of the sweep: the aircraft is faster than the sweep can tell
-	if is_nan(spent): return NAN
-
-	return power_crossing_speed(airframe, holding, holding_power, spent, spent_power, density, pressure, weight)
-
-#the slowest speed the wing still carries the aircraft at, walked in on because there is no lift curve to read
-#it off. the walk keeps the lowest speed it has flown as one end of it, so the answer is always a speed the
-#aircraft holds level flight at rather than a guess at the boundary
-static func carrying_speed(airframe : TestAirframe, density : float, pressure : float, weight : float, ceiling_speed : float) -> float:
-	var slow : float = ENVELOPE_SPEED_FLOOR
-	var fast : float = maxf(ceiling_speed, ENVELOPE_SPEED_FLOOR * 2.0)
-	if is_nan(level_power(airframe, fast, density, pressure, weight)): return NAN
-	if is_finite(level_power(airframe, slow, density, pressure, weight)): return slow
-
-	while fast - slow > CARRYING_SPEED_TOLERANCE:
-		var middle : float = (slow + fast) * 0.5
-		if is_finite(level_power(airframe, middle, density, pressure, weight)): fast = middle
-		else: slow = middle
-
-	return fast
-
 #the Mach range the aircraft itself lives in at this altitude: from under the speed its wing first carries it,
 #to just over the fastest level flight it has. an airframe whose top speed and excess power are limited is not
 #handed the room a fast one is, so its samples land where its curves actually are instead of in air it cannot
 #fly in
 static func turn_mach_range(airframe : TestAirframe, density : float, pressure : float, sound_speed : float,
 		weight : float, fastest := NAN) -> Vector2:
-	if is_nan(fastest): fastest = level_speed(airframe, density, pressure, sound_speed, weight)
+	if is_nan(fastest): fastest = AeroAnalysis.level_speed(airframe, density, pressure, sound_speed, weight)
 	var top : float = TURN_MACH_LIMIT
 	if not is_nan(fastest):
 		top = clampf(fastest * 1.05 / sound_speed, TURN_MACH_START, TURN_MACH_LIMIT)
@@ -452,7 +304,7 @@ static func turn_mach_range(airframe : TestAirframe, density : float, pressure :
 	#the bottom is the aircraft's own slowest flying speed, which is the speed its wheels leave the ground at:
 	#a chart that started at a Mach step of its own choosing would start above the wing for a fast airframe and
 	#below it for a slow one
-	var slowest := carrying_speed(airframe, density, pressure, weight, 300.0 if is_nan(fastest) else fastest)
+	var slowest := AeroAnalysis.carrying_speed(airframe, density, pressure, weight, 300.0 if is_nan(fastest) else fastest)
 	var bottom : float = TURN_MACH_START
 	if not is_nan(slowest): bottom = slowest * CARRYING_SPEED_MARGIN / maxf(sound_speed, 0.000001)
 
@@ -500,9 +352,9 @@ static func turn_performance_column(airframe : TestAirframe, mach : float, densi
 			#from the floor instead
 			if is_nan(previous_alpha) or is_nan(previous_load):
 				var floor_load : float = airframe.level_reading(TURN_ALPHA_FLOOR, column.speed, density, pressure, weight).x
-				level = level_power_between(airframe, column.speed, density, pressure, weight, TURN_ALPHA_FLOOR, floor_load, alpha, load)
+				level = AeroAnalysis.level_power_between(airframe, column.speed, density, pressure, weight, TURN_ALPHA_FLOOR, floor_load, alpha, load)
 			else:
-				level = level_power_between(airframe, column.speed, density, pressure, weight, previous_alpha, previous_load, alpha, load)
+				level = AeroAnalysis.level_power_between(airframe, column.speed, density, pressure, weight, previous_alpha, previous_load, alpha, load)
 
 			loads.append(1.0)
 			turn_rates.append(0.0)
@@ -542,7 +394,7 @@ static func turn_performance_column(airframe : TestAirframe, mach : float, densi
 		#read off a curve through the three samples: that fit sits below the true peak by an amount that depends
 		#on where the angle grid happened to fall
 		if peak > 0 and peak + 1 < alphas.size():
-			column.held_load = maxf(column.held_load, load_peak_between(airframe, column.speed, density, pressure, weight, alphas[peak - 1], alphas[peak + 1]))
+			column.held_load = maxf(column.held_load, AeroAnalysis.load_peak_between(airframe, column.speed, density, pressure, weight, alphas[peak - 1], alphas[peak + 1]))
 
 		loads.resize(peak + 1)
 		turn_rates.resize(peak + 1)
@@ -557,40 +409,6 @@ static func turn_performance_column(airframe : TestAirframe, mach : float, densi
 	#the load factor the excess power runs out at, capped by what the wing and the limit allow
 	column.sustained = minf(crossing_load, minf(column.held_load, load_limit)) if not is_nan(crossing_load) else minf(column.held_load, load_limit)
 	return column
-
-#the top of a hump bracketed by two positions: golden section on whatever `read` returns, giving the highest reading
-#it saw and where the bracket closed
-static func peak_between(low : float, high : float, read : Callable, steps : int) -> Vector2:
-	var left := lerpf(low, high, 0.382)
-	var right := lerpf(low, high, 0.618)
-	var left_reading : float = read.call(left)
-	var right_reading : float = read.call(right)
-	var best := maxf(left_reading, right_reading)
-
-	for step : int in steps:
-		if left_reading >= right_reading:
-			high = right
-			right = left
-			right_reading = left_reading
-			left = lerpf(low, high, 0.382)
-			left_reading = read.call(left)
-			best = maxf(best, left_reading)
-		else:
-			low = left
-			left = right
-			left_reading = right_reading
-			right = lerpf(low, high, 0.618)
-			right_reading = read.call(right)
-			best = maxf(best, right_reading)
-
-	return Vector2(best, (low + high) * 0.5)
-
-#the top of the load curve, walked in between two angles either side of the highest sampled one: the load rises
-#to the stall and falls away past it, so the walk finds the top of that hump rather than the highest sample on it
-static func load_peak_between(airframe : TestAirframe, speed : float, density : float, pressure : float,
-		weight : float, low_alpha : float, high_alpha : float) -> float:
-	var read := func(alpha : float) -> float: return airframe.level_reading(alpha, speed, density, pressure, weight).x
-	return peak_between(low_alpha, high_alpha, read, LIFT_PEAK_STEPS).x
 
 #the load factor the excess power runs out at, walked in between two angles whose powers bracket nothing
 static func power_crossing_load(airframe : TestAirframe, speed : float, density : float, pressure : float,
@@ -712,7 +530,7 @@ static func sustained_point(airframe : TestAirframe, columns : Array[TurnColumn]
 	var low : float = columns[maxi(best - 1, 0)].mach
 	var high : float = columns[mini(best + 1, columns.size() - 1)].mach
 	var read := func(at : float) -> float: return sustained_reading_at(airframe, at, density, pressure, sound_speed, weight, load_limit).x
-	var mach : float = peak_between(low, high, read, SUSTAINED_SEARCH_STEPS).y
+	var mach : float = AeroAnalysis.peak_between(low, high, read, SUSTAINED_SEARCH_STEPS).y
 	var reading := sustained_reading_at(airframe, mach, density, pressure, sound_speed, weight, load_limit)
 
 	#the top of the curve is read off a parabola through three speeds a fixed distance apart rather than through

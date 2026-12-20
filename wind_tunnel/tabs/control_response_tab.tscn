@@ -73,12 +73,6 @@ layout_mode = 2
 tooltip_text = "Measures the airframe's answer to its controls, then flies the step at the chosen speed and once at each pressure across the aircraft's flight regime."
 text = "Run the tests"
 
-[node name="ResponseCurve" type="Button" parent="Content/Conditions"]
-unique_name_in_owner = true
-layout_mode = 2
-tooltip_text = "Writes the ceiling these tests measure into the aircraft's flight assist as its limit curve, a tenth under the wing's own line, so the assist never chases a pull the airframe cannot hold."
-text = "Write limit curve"
-
 [node name="ResponseResult" type="Label" parent="Content" unique_id=1168729219]
 unique_name_in_owner = true
 layout_mode = 2
@@ -323,4 +317,3 @@ y_label = "Turn rate [deg/s]"
 metadata/_custom_type_script = "uid://fpja68jul0t3"
 
 [connection signal="pressed" from="Content/Conditions/ResponseRun" to="." method="_on_response_run_pressed"]
-[connection signal="pressed" from="Content/Conditions/ResponseCurve" to="Content/Scroll/Charts/ResponseGrid/ResponseEffectivenessGraph" method="_on_response_curve_pressed"]

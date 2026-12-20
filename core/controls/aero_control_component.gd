@@ -32,9 +32,10 @@ func _get_configuration_warnings() -> PackedStringArray:
 			warnings.append("Multiple AeroControlComponents found on the same AeroBody3D. Only the first one is used.")
 	return warnings
 
-func _ready() -> void:
+func _enter_tree() -> void:
 	connect_configs()
 	
+func _ready() -> void:
 	#resource_local_to_scene impacts editability in some cases, so we manually duplicate the flight_assist resource.
 	if not Engine.is_editor_hint():
 		#if proportional_navigation: proportional_navigation = proportional_navigation.duplicate(true)
@@ -53,6 +54,9 @@ func _physics_process(delta : float) -> void:
 
 #the configs are resources, and each of them says when it changes, down through the PIDs and curves it holds
 func connect_configs() -> void:
+	if flight_assist:
+		#the curve tools on the assist read the airframe through the component flying it
+		flight_assist.control_component = self
 	if flight_assist and not flight_assist.changed.is_connected(notify_model_changed):
 		flight_assist.changed.connect(notify_model_changed)
 	if control_config and not control_config.changed.is_connected(notify_model_changed):

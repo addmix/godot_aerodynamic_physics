@@ -1,8 +1,8 @@
 @tool
 extends MarginContainer
 ##The altitude tab: its conditions and its six charts, each drawn against altitude by the one script on the
-#grid. The widgets say what the dock is flown at, the dock is flown at what the widgets say, and the charts
-#take the room the dock leaves them.
+##grid. The widgets say what the dock is flown at, the dock is flown at what the widgets say, and the charts
+##take the room the dock leaves them.
 
 func wind_tunnel() -> WindTunnelDock:
 	var node : Node = self

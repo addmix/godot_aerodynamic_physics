@@ -1,7 +1,7 @@
 @tool
 extends AeroGraphTest
 ##The load each condition of the row pulls against time, with the moment it first reached the limit marked:
-#the number this chart is read for is how long that took. Drawn from the steps of the response measurement.
+##the number this chart is read for is how long that took. Drawn from the steps of the response measurement.
 
 var response : AeroGraphTest
 

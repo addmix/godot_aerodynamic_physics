@@ -46,7 +46,7 @@ const aero_cyclic_propeller_3d = preload("./core/aero_influencer_3d/aero_mover_3
 #const manual_aero_surface_config = preload("./core/aero_influencer_3d/aero_surface_3d/manual_aero_surface_3d/manual_aero_surface_config.gd")
 const aero_thruster_3d = preload("./core/aero_influencer_3d/aero_thruster_3d/aero_thruster_3d.gd")
 const aero_jet_thruster_3d = preload("./core/aero_influencer_3d/aero_thruster_3d/aero_jet_thruster_3d.gd")
-const flight_assist = preload("./core/flight_assist.gd")
+const flight_assist = preload("./core/controls/flight_assist.gd")
 
 
 func _enter_tree():

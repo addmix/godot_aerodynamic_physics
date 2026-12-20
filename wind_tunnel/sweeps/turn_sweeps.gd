@@ -1,8 +1,8 @@
 extends RefCounted
 class_name AeroTurnSweeps
 ##The turn performance chart: the families of lines the chart is drawn from — the lift limit, the constant load
-#factor lines, the excess power contours and the turn radius lines — the acceleration and take-off curves under
-#it, and the numbers the strip under it is read off. The columns it is all read from are AeroSweeps.TurnColumn.
+##factor lines, the excess power contours and the turn radius lines — the acceleration and take-off curves under
+##it, and the numbers the strip under it is read off. The columns it is all read from are AeroSweeps.TurnColumn.
 
 #the load factor a turn pulling 1 g sideways comes to, which is the flattest turn the chart reads a radius off
 #and the line every turn radius line starts on
@@ -78,7 +78,7 @@ static func turn_performance(airframe : TestAirframe, density : float, pressure 
 
 	#the top speed is read with the throttle still open, like every other power the chart is read for, and the
 	#columns are ranged on that same answer so the chart and its own top line cannot disagree
-	var top : float = AeroSweeps.level_speed(airframe, density, pressure, sound_speed, weight)
+	var top : float = AeroAnalysis.level_speed(airframe, density, pressure, sound_speed, weight)
 	var columns := turn_columns(airframe, density, pressure, sound_speed, weight, top, points, load_limit)
 
 	chart.acceleration = acceleration_curve(columns, top)

@@ -3,13 +3,7 @@ extends AeroGraphTest
 ##The control response measurement: the airframe's own answer to its controls, a step of one axis at the
 ##chosen speed and once at each pressure across the aircraft's own regime, and the wing's own load line
 ##against the limit. This chart flies the whole measurement and holds its result, which every other chart of
-##the tab reads, and it owns the tab's result line and the button that writes the measured ceiling into the
-##aircraft's flight assist as its limit curve.
-
-#how far under the wing's own load line the limit curve is written. load_at is the peak of an angle of attack
-#sweep, a momentary figure, so a demand set exactly on it is still out of reach and the integral keeps winding
-#on the difference
-const LIMIT_CURVE_MARGIN := 0.9
+##the tab reads, and it owns the tab's result line.
 
 var result : ControlResponse.ResponseResult
 
@@ -72,55 +66,3 @@ func apply_results() -> void:
 
 	if is_nan(result.regime.x):
 		%ResponseResult.text += " The flight regime could not be worked out, so the row shows the chosen speed only."
-
-#writes the ceiling the tests measured into the aircraft's flight assist as its limit curve, a tenth under the
-#wing's own line, so the limiter never asks for a pull the airframe cannot hold and the integral has nothing
-#to wind up on
-func _on_response_curve_pressed() -> void:
-	var fit : ControlResponse.LoadFit = result.load_fit if result else null
-	var dock := wind_tunnel()
-	var component : AeroControlComponent = TestAirframe.control_component(dock.aerobody) if dock.aerobody else null
-	if fit == null or not component or not component.flight_assist:
-		%ResponseResult.text = "The curve is written from the ceiling the response tests measure, so fly them first."
-		return
-
-	#the wing's load against speed is a parabola through the origin, so the line is two points with its slope
-	#as the tangent
-	var k : float = fit.k
-	var slope : float = 2.0 * k * LIMIT_CURVE_MARGIN
-	var first : float = fit.slowest
-	var last : float = fit.fastest
-	#nothing past the limit is worth carrying: the curve ends where the wing's line reaches the next whole g
-	#above the declared limit, far enough over it that rounding cannot leave the last point under the limit,
-	#and above that speed the declared limit is the lower of the two anyway
-	var whole : float = floorf(component.flight_assist.g_limit) + 1.0
-	var cut : float = sqrt(whole / (LIMIT_CURVE_MARGIN * k))
-	if cut > first and cut < last: last = cut
-	var curve := Curve.new()
-	#the far ends first: a domain or value set while the other end is still the default is clamped against it
-	curve.max_domain = last
-	curve.min_domain = first
-	curve.max_value = k * last * last
-	curve.min_value = 0.0
-	#a tenth under the measured ceiling, and never below level flight, so the slow end still carries the aircraft
-	curve.add_point(Vector2(first, maxf(k * first * first * LIMIT_CURVE_MARGIN, 1.0)), 0.0, slope * first,
-		Curve.TANGENT_FREE, Curve.TANGENT_FREE)
-	curve.add_point(Vector2(last, maxf(k * last * last * LIMIT_CURVE_MARGIN, 1.0)), slope * last, 0.0,
-		Curve.TANGENT_FREE, Curve.TANGENT_FREE)
-	curve.bake()
-
-	#one undoable edit, so a curve that is not wanted is one undo away from gone
-	var assist : FlightAssist = component.flight_assist
-	if Engine.is_editor_hint():
-		var undo := EditorInterface.get_editor_undo_redo()
-		undo.create_action("Write the load ceiling curve")
-		undo.add_do_property(assist, "g_limit_curve", curve)
-		undo.add_undo_property(assist, "g_limit_curve", assist.g_limit_curve)
-		undo.commit_action()
-	else:
-		assist.g_limit_curve = curve
-
-	#the limit every chart is read against has moved, so everything measured against it is flown again
-	dock.queue_flight_model_changed()
-	%ResponseResult.text = "Wrote the limit curve from %.0f to %.0f m/s, %.0f%% under the wing's own line, ending at %.1f g." % [
-		curve.min_domain, curve.max_domain, LIMIT_CURVE_MARGIN * 100.0, k * last * last * LIMIT_CURVE_MARGIN]

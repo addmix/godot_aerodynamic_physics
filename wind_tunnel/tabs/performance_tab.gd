@@ -1,8 +1,8 @@
 @tool
 extends MarginContainer
 ##The turn performance tab: its conditions, its chart with the strip of numbers under it, and the
-#acceleration chart beside it. The widgets say what the dock is flown at, the dock is flown at what the
-#widgets say, and the charts take the room the dock leaves them.
+##acceleration chart beside it. The widgets say what the dock is flown at, the dock is flown at what the
+##widgets say, and the charts take the room the dock leaves them.
 
 func wind_tunnel() -> WindTunnelDock:
 	var node : Node = self

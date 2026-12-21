@@ -84,8 +84,7 @@ func update_flight_assist(delta : float) -> void:
 	flight_assist.global_transform = aero_body.get_cached_global_transform()
 	#the load the airframe feels in g, taken from the body because it is what knows its own acceleration and the local gravity
 	#acting on it: sitting on its wheels that reads one g, where the wings' share alone reads nothing
-	flight_assist.felt_load = aero_body.g_force.dot(aero_body.get_cached_global_basis().y) / 9.81
-	flight_assist.felt_acceleration = aero_body.g_force
+	flight_assist.g_force = aero_body.g_force
 	flight_assist.altitude = aero_body.altitude
 	flight_assist.heading = aero_body.heading
 	flight_assist.bank_angle = aero_body.bank_angle

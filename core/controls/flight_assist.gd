@@ -16,8 +16,7 @@ var altitude : float = 0.0
 var linear_velocity : Vector3 = Vector3.ZERO
 var local_angular_velocity : Vector3 = Vector3.ZERO
 var global_transform : Transform3D = Transform3D()
-var felt_load : float = 1.0
-var felt_acceleration : Vector3 = Vector3.UP * 9.81
+var g_force : Vector3 = Vector3.UP * 9.81
 var control_component : AeroControlComponent
 
 var control_input := Vector3.ZERO
@@ -102,11 +101,12 @@ var angular_rate_error := Vector3.ZERO
 	set(value):
 		negative_g_limit = value
 		emit_changed()
-##How hard the load the airframe carries corrects the rate the limiter asks for: above 0 it asks for a faster turn while the load
-##is short of the stick's share of the ceiling and a slower one while it is past it. At 0 the limiter trusts the ceiling alone.
-@export_range(0.0, 2.0, 0.05) var load_feedback : float = 0.0:
+##How quickly a pull settles at the G limit. At 0 the aircraft eases up to the limit; higher values make it
+##snap up to the limit faster, at the cost of passing it slightly first. Above about 3 the pull becomes a
+##step and the aircraft visibly overshoots.
+@export_range(0.0, 2.0, 0.05) var g_load_proportional_feedback : float = 0.0:
 	set(value):
-		load_feedback = value
+		g_load_proportional_feedback = value
 		emit_changed()
 @export_subgroup("AOA Limiter")
 ##If enabled, the flight assist resource will attempt to prevent angle of attack from exceeding this limit.
@@ -412,63 +412,32 @@ func target_direction(delta : float) -> void:
 	
 	#var normal_acceleration = local_acceleration_vector.z
 
-func g_limit_at(speed : float) -> float:
-	if g_limit_curve == null or g_limit_curve.point_count == 0 or speed <= 0.0:
-		return g_limit
-	return minf(g_limit, g_limit_curve.sample(speed))
-
-#this should be standardized.
 func flight_assist(delta : float) -> void:
-	#prevent crashing the aero_PID when airspeed is 0
-	#if is_equal_approx(air_speed, 0.0):
-		#return
-
-	#if air_speed < 0.1:
-		#pitch_assist_pid._integral_error = 0.0
-		#yaw_assist_pid._integral_error = 0.0
-		#roll_assist_pid._integral_error = 0.0
-		#return #prevents unnecessary input commands
-	
-	#control_input = control_input.rotated(Vector3(0, 1, 0), control_rotation)
-
 	var angular_rates := max_angular_rates
 	
-	#the pitch demand is a load, not a share of a rate: neutral asks for level flight and the stick moves away from it in either
-	#direction, so letting go of a pull asks the airframe to hold a g rather than to stop turning
-	var pitch_rate : float = angular_rates.x * control_input.x
+	var requested_pitch_rate : float = angular_rates.x * control_input.x
+	var requested_g_load : float = 0.0
+	if enable_g_limiter and not is_equal_approx(air_speed, 0.0):
+		var zero_effort_g_load : float = global_transform.basis.y.dot(Vector3.UP)
+		var current_g_limit := min(g_limit, g_limit_curve.sample(air_speed))
+		#use negative G limit when pitching down
+		if control_input.x < 0.0: 
+			current_g_limit = -min(current_g_limit, negative_g_limit)
+		
+		#do some math so that G load has the correct correlation to angular rate
+		requested_g_load = lerp(zero_effort_g_load, current_g_limit, abs(control_input.x))
+		var vertical_load : float = g_force.dot(global_transform.basis.y) / 9.81
+		var g_load_error : float = max(0.0, requested_g_load - vertical_load)
+		var commanded_load : float = requested_g_load + g_load_proportional_feedback * g_load_error
+		
+		requested_pitch_rate = clamp((commanded_load - zero_effort_g_load) * 9.81 / air_speed, -angular_rates.x, angular_rates.x)
 	
 	var pitch_trim : float = 0.0
-	
-	var requested_load : float = 0.0
-	if enable_g_limiter and !is_zero_approx(air_speed):
-		var gravity_direction := Vector3(0, -1, 0)
-		#TODO: fix/cleanup usage of this zero_effort_g_force factor.
-		var zero_effort_g_force : float = -global_transform.basis.y.dot(gravity_direction)
-		var g_limit_at_speed := g_limit_at(air_speed)
-		#pitch down = negative g limit
-		if control_input.x < 0.0:
-			g_limit_at_speed = min(g_limit_at_speed, negative_g_limit)
-		
-		#The amount of Gs needed to pull to hit the limiter
-		var load_budget : float = g_limit_at_speed - zero_effort_g_force * sign(control_input.x)
-		
-		requested_load = -zero_effort_g_force + control_input.x * load_budget
-		#only under the request: a term that pulls down as well leaves the airframe under the load it was asked to keep, which at low
-		#speed is a pushover into negative g
-		var load_error : float = maxf(0.0, requested_load - felt_load)
-		var commanded_load : float = requested_load + load_feedback * load_error
-		
-		#the load's demand is a turn rate, and a speed the aircraft does not have is no divisor for one: the floor keeps a
-		#body resting on its wheels, where the load it feels is the ground's and the demand next to nothing, from the
-		#division turning that nothing into the maximum every frame
-		var rate_speed := maxf(air_speed, min_accounted_airspeed)
-		pitch_rate = clampf((commanded_load + zero_effort_g_force) * 9.81 / rate_speed, -angular_rates.x, angular_rates.x)
-	
 	if pitch_trim_curve:
-		pitch_trim = pitch_trim_curve.sample(dynamic_pressure) * (requested_load - 1.0) * abs(cos(bank_angle))
+		pitch_trim = pitch_trim_curve.sample(dynamic_pressure) * (requested_g_load - 1.0) * abs(cos(bank_angle))
 	
-	#g limit
-	angular_rate_error = Vector3(pitch_rate, angular_rates.y * control_input.y, angular_rates.z * control_input.z) - local_angular_velocity
+	#error term for flight assist PIDs
+	angular_rate_error = Vector3(requested_pitch_rate, angular_rates.y * control_input.y, angular_rates.z * control_input.z) - local_angular_velocity
 	
 	#this is added to update/apply input changes from previous steps, such as target_direction
 	#without this line, controls can break when flight assist axes are disabled.
@@ -502,11 +471,11 @@ func flight_assist(delta : float) -> void:
 			control_command.y *= clamp(remap(abs(sideslip_angle), deg_to_rad(sideslip_limit_end), deg_to_rad(sideslip_limit_start), 0, 1), 0, 1)
 	
 	#bank angle is relative to the felt acceleration/g force of the aerobody
-	if enable_bank_limiter and !felt_acceleration.is_zero_approx() and sign(control_command.z) == sign(bank_angle):
-		var load_tilt := global_transform.basis.y.angle_to(felt_acceleration.normalized())
+	if enable_bank_limiter and !g_force.is_zero_approx() and sign(control_command.z) == sign(bank_angle):
+		var load_tilt := global_transform.basis.y.angle_to(g_force.normalized())
 		control_command.z *= clamp(remap(load_tilt, deg_to_rad(bank_limit_end), deg_to_rad(bank_limit_start), 0, 1), 0, 1)
 
-static func get_control_adjustment_factor(speed : float, density : float, tuned_speed : float = 100.0, tuned_density : float = 1.222, min_accounted_speed : float = 0.75, min_accounted_density : float = 0.02) -> float:
+static func get_control_adjustment_factor(speed : float, density : float, tuned_speed : float = 100.0, tuned_density : float = 1.222, min_accounted_speed : float = 75.0, min_accounted_density : float = 0.02) -> float:
 	#control authority follows dynamic pressure, ½ρV², so the factor takes the air back to the pressure the assist was
 	#tuned at. the floors stop slow or thin air from magnifying the controls without bound
 	var accounted_speed : float = max(min_accounted_speed, speed)

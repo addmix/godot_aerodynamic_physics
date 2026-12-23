@@ -50,13 +50,6 @@ var angular_rate_error := Vector3.ZERO
 		watch_resource(pitch_assist_pid, value)
 		pitch_assist_pid = value
 		emit_changed()
-@export var pitch_trim_curve : Curve:
-	set(value):
-		watch_resource(pitch_trim_curve, value)
-		pitch_trim_curve = value
-		emit_changed()
-##Fits [member pitch_trim_curve] to the airframe this assist is on: the trim each g above level flight takes at a pressure.
-@export_tool_button("Write the pitch trim", "Curve") var write_pitch_trim_curve_button = write_pitch_trim_curve
 ##If enabled, flight assist is enabled on the yaw (Y) axis.
 @export var enable_flight_assist_y : bool = true:
 	set(value):
@@ -79,6 +72,24 @@ var angular_rate_error := Vector3.ZERO
 		watch_resource(roll_assist_pid, value)
 		roll_assist_pid = value
 		emit_changed()
+@export_subgroup("Pitch trim")
+@export var pitch_trim_curve : Curve:
+	set(value):
+		watch_resource(pitch_trim_curve, value)
+		pitch_trim_curve = value
+		emit_changed()
+##How many pressures [member pitch_trim_curve] is fitted at when written.
+@export_range(2, 32) var pitch_trim_samples : int = 12:
+	set(value):
+		pitch_trim_samples = value
+		emit_changed()
+##Highest dynamic pressure [member pitch_trim_curve] is fitted at when written, in pascals.
+@export_range(1000.0, 2000000.0, 1000.0) var pitch_trim_max_dynamic_pressure : float = 200000.0:
+	set(value):
+		pitch_trim_max_dynamic_pressure = value
+		emit_changed()
+##Fits [member pitch_trim_curve] to the airframe this assist is on: the trim each g above level flight takes at a pressure.
+@export_tool_button("Write the pitch trim", "Curve") var write_pitch_trim_curve_button = write_pitch_trim_curve
 @export_subgroup("G Limiter")
 ##If enabled, the flight assist resource will attempt to keep felt G-forces below the g_limit.
 @export var enable_g_limiter : bool = true:
@@ -210,7 +221,7 @@ func write_pitch_trim_curve() -> void:
 	var body : AeroBody3D = control_component.aero_body
 	var altitude : float = body.global_position.y
 	var airframe := TestAirframe.of(body, altitude, AeroUnits.get_density_at_altitude(altitude), AeroUnits.get_pressure_at_altitude(altitude))
-	var curve := AeroAnalysis.pitch_trim_curve(airframe)
+	var curve := AeroAnalysis.pitch_trim_curve(airframe, pitch_trim_samples, pitch_trim_max_dynamic_pressure)
 	if curve: assume_curve("pitch_trim_curve", curve)
 	else: print("The airframe's trim could not be read.")
 

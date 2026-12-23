@@ -38,10 +38,17 @@ const ENVELOPE_MACH_LIMIT := 3.0
 #the fraction of the wing's own line a written ceiling curve is drawn at, so the limiter asks for nothing the
 #airframe cannot hold
 const CEILING_MARGIN := 0.9
-#the pressures the trim is sampled at, in pascals: the range an aircraft of this kind flies in
-const TRIM_PRESSURES := [6000.0, 9400.0, 18000.0, 26000.0, 38000.0, 73000.0, 122000.0, 200000.0]
-#the loads the trim is fitted between, in g: level flight and one pull above it
-const TRIM_LOADS := [1.0, 2.0]
+#the pressures the trim is fitted over, in pascals: from the slowest the trim still carries level flight at
+#up to the range an aircraft of this kind flies in
+const TRIM_PRESSURE_FLOOR := 100.0
+const TRIM_PRESSURE_CEILING := 200000.0
+#how many steps the slowest useful trim pressure is walked in, and how many the highest reachable pull is
+const TRIM_PRESSURE_STEPS := 12
+const TRIM_PEAK_STEPS := 12
+const TRIM_COMMAND_STEPS := 16
+#the load the trim is fitted up to above level flight, in g, and the command magnitude it stops being useful beyond
+const TRIM_LOAD_SPAN := 1.0
+const TRIM_COMMAND_LIMIT := 1.0
 
 #what a limit curve is written from: the one coefficient of the wing's own load line and the range it was
 #measured over, rather than every sample of it
@@ -243,16 +250,23 @@ static func trim_for_command(airframe : TestAirframe, command : float, speed : f
 	var force : Vector3 = airframe.force_and_torque_at(trimmed, speed, density, pressure)[0]
 	return Vector2(degrees, force.dot(trimmed.basis.y) / (airframe.body.mass * GRAVITY))
 
-#the command that trims the aircraft carrying a load at a speed. the load a command carries only ever rises with
-#it, so a bisection on the two says where the one asked for sits
-static func command_for_load(airframe : TestAirframe, target : float, speed : float, density : float,
-		pressure : float) -> float:
-	var low := -0.5
-	var high := 0.5
-	if trim_for_command(airframe, low, speed, density, pressure).y > target: return NAN
-	if trim_for_command(airframe, high, speed, density, pressure).y < target: return NAN
+#the most load a pitch command can trim the aircraft to at one speed, and the command that reaches it
+static func trim_reach(airframe : TestAirframe, speed : float, density : float, pressure : float) -> Vector2:
+	var read_load := func(command : float) -> float:
+		var load : float = trim_for_command(airframe, command, speed, density, pressure).y
+		return load if is_finite(load) else 0.0
 
-	for step : int in 10:
+	return peak_between(-1.0, 1.0, read_load, TRIM_PEAK_STEPS)
+
+#the command that trims the aircraft carrying a load at a speed: the load rises with the command on the way up to
+#the reach, so a bisection between the two ends says where the one asked for sits
+static func command_for_load(airframe : TestAirframe, target : float, speed : float, density : float,
+		pressure : float, upper : float) -> float:
+	var low := -1.0
+	var high := upper
+	if trim_for_command(airframe, low, speed, density, pressure).y > target: return NAN
+
+	for step : int in TRIM_COMMAND_STEPS:
 		var middle := (low + high) * 0.5
 		if trim_for_command(airframe, middle, speed, density, pressure).y < target: low = middle
 		else: high = middle
@@ -400,25 +414,76 @@ static func load_ceiling_curve(airframe : TestAirframe, limit : float) -> Curve:
 	curve.bake()
 	return curve
 
+#the deflection each g above level flight takes at one pressure: the command to carry two g minus the command
+#to carry one. below the speed two g can be trimmed the pull comes down to the most load the trim can hold
+static func pitch_trim_at(airframe : TestAirframe, pressure : float, density : float) -> float:
+	var speed := sqrt(2.0 * pressure / density)
+	var reach := trim_reach(airframe, speed, density, pressure)
+	if reach.x <= 1.0: return NAN
+
+	var level := command_for_load(airframe, 1.0, speed, density, pressure, reach.y)
+	if is_nan(level): return NAN
+
+	var pull_load := 1.0 + TRIM_LOAD_SPAN
+	if reach.x < pull_load: return (reach.y - level) / (reach.x - 1.0)
+
+	var pull := command_for_load(airframe, pull_load, speed, density, pressure, reach.y)
+	if is_nan(pull): return NAN
+	return (pull - level) / (pull_load - 1.0)
+
+#whether the trim per g at one pressure is something the assist can command
+static func trim_is_usable(airframe : TestAirframe, pressure : float, density : float) -> bool:
+	var trim := pitch_trim_at(airframe, pressure, density)
+	return not is_nan(trim) and absf(trim) <= TRIM_COMMAND_LIMIT
+
+#the slowest pressure the trim curve is fitted down to: where the trim per g reaches full command, since below
+#that the command is clamped and the curve has nothing more to say
+static func slowest_trim_pressure(airframe : TestAirframe, density : float, ceiling : float) -> float:
+	var slow := TRIM_PRESSURE_FLOOR
+	var fast := ceiling
+	if not trim_is_usable(airframe, fast, density): return NAN
+	if trim_is_usable(airframe, slow, density): return slow
+
+	for step : int in TRIM_PRESSURE_STEPS:
+		var middle := sqrt(slow * fast)
+		if trim_is_usable(airframe, middle, density): fast = middle
+		else: slow = middle
+
+	return fast
+
 #the deflection each g above level flight takes against the pressure it is flown at, sampled over the pressures
 #an aircraft of this kind flies in. a trim schedule is a pressure's worth of wing and the moment it carries,
-#not a speed's
-static func pitch_trim_curve(airframe : TestAirframe) -> Curve:
+#not a speed's. the samples set the curve's tangents, so it follows the shape between them
+static func pitch_trim_curve(airframe : TestAirframe, samples : int = 8, max_pressure : float = TRIM_PRESSURE_CEILING) -> Curve:
 	if airframe == null or airframe.body == null: return null
 
 	var density : float = airframe.density
-	if density <= 0.0: return null
+	if density <= 0.0 or max_pressure <= TRIM_PRESSURE_FLOOR: return null
+
+	var slowest := slowest_trim_pressure(airframe, density, max_pressure)
+	if is_nan(slowest): return null
+
+	var count := maxi(samples, 2)
+	var pressures : Array[float] = []
+	var trims : Array[float] = []
+	for index : int in count:
+		var pressure : float = slowest * pow(max_pressure / slowest, index / float(count - 1))
+		var trim := pitch_trim_at(airframe, pressure, density)
+		if is_nan(trim): continue
+		pressures.append(pressure)
+		trims.append(trim)
+	if pressures.size() < 2: return null
 
 	var curve := Curve.new()
 	curve.min_domain = 0.0
-	curve.max_domain = TRIM_PRESSURES[TRIM_PRESSURES.size() - 1]
-	curve.min_value = 0.0
-	curve.max_value = 1.0
-	for pressure : float in TRIM_PRESSURES:
-		var speed := sqrt(2.0 * pressure / density)
-		var level := command_for_load(airframe, TRIM_LOADS[0], speed, density, pressure)
-		var pull := command_for_load(airframe, TRIM_LOADS[1], speed, density, pressure)
-		if is_nan(level) or is_nan(pull): continue
-		curve.add_point(Vector2(pressure, pull - level), 0.0, 0.0, Curve.TANGENT_LINEAR, Curve.TANGENT_LINEAR)
+	curve.max_domain = pressures[pressures.size() - 1]
+	curve.min_value = -TRIM_COMMAND_LIMIT
+	curve.max_value = TRIM_COMMAND_LIMIT
+	for index : int in pressures.size():
+		var before := maxi(index - 1, 0)
+		var after := mini(index + 1, pressures.size() - 1)
+		var slope := (trims[after] - trims[before]) / (pressures[after] - pressures[before])
+		curve.add_point(Vector2(pressures[index], trims[index]), slope, slope, Curve.TANGENT_FREE, Curve.TANGENT_FREE)
+	curve.bake()
 
-	return curve if curve.point_count > 0 else null
+	return curve

@@ -57,8 +57,8 @@ p = 0.02
 script = ExtResource("3_qedox")
 
 [sub_resource type="Curve" id="Curve_b1qmm"]
-_limits = [0.0, 7.777777777777777, 69.91531878096309, 184.97854632823183]
-_data = [Vector2(69.91531878096309, 1.0000000000000002), 0.0, 0.02860603419782405, 0, 0, Vector2(184.97854632823183, 6.999999999999999), 0.07568445248325148, 0.0, 0, 0]
+_limits = [0.0, 7.777777777777778, 69.8849159237302, 184.89810792884785]
+_data = [Vector2(69.8849159237302, 1.0000000000000002), 0.0, 0.028618479017456726, 0, 0, Vector2(184.89810792884785, 7), 0.0757173783811106, 0.0, 0, 0]
 point_count = 2
 
 [sub_resource type="Resource" id="Resource_0euej"]
@@ -71,8 +71,8 @@ p = 10.0
 
 [sub_resource type="Resource" id="Resource_b1qmm"]
 script = ExtResource("3_qedox")
-p = 6.0
-i = 20.0
+p = 10.0
+i = 50.0
 clamp_integral = true
 min_integral = -0.03
 max_integral = 0.03
@@ -104,7 +104,7 @@ metadata/_custom_type_script = "uid://b4xqlunpiyivk"
 [sub_resource type="Resource" id="Resource_tfg1l"]
 script = ExtResource("4_6jy66")
 max_angular_rates = Vector3(2, 0.5, 3)
-feed_forward = Vector3(0, 0.5, 1)
+feed_forward = Vector3(0.8, 0.5, 1)
 pitch_assist_pid = SubResource("Resource_b1qmm")
 yaw_assist_pid = SubResource("Resource_y8hps")
 roll_assist_pid = SubResource("Resource_rj6ac")
@@ -112,9 +112,9 @@ pitch_trim_curve = SubResource("Curve_3hig3")
 pitch_trim_max_dynamic_pressure = 40000.0
 g_limit = 6.5
 g_limit_curve = SubResource("Curve_b1qmm")
-g_load_proportional_feedback = 2.0
-aoa_limit_start = 15.0
-aoa_limit_end = 19.0
+g_load_proportional_feedback = 1.0
+aoa_limit_start = 13.0
+aoa_limit_end = 20.0
 sideslip_limit_start = 10.0
 sideslip_limit_end = 15.0
 bank_limit_start = 60.0
@@ -771,3 +771,11 @@ aero_force_multiplier = 0.7
 metadata/_custom_type_script = "uid://blp6761y154ht"
 
 [node name="FloatingHUD" parent="." index="27" unique_id=1323450826 instance=ExtResource("20_tscia")]
+
+[node name="CollisionShape3D9" type="CollisionShape3D" parent="." index="28" unique_id=1264370851]
+transform = Transform3D(1, 0, 0, 0, 0.974405, -0.224798, 0, 0.224798, 0.974405, -1.76268, 1.90324, 8.62366)
+shape = SubResource("BoxShape3D_i3tvn")
+
+[node name="CollisionShape3D10" type="CollisionShape3D" parent="." index="29" unique_id=1264370852]
+transform = Transform3D(1, 0, 0, 0, 0.717628, -0.696426, 0, 0.696426, 0.717628, -1.76268, 1.59255, 7.55632)
+shape = SubResource("BoxShape3D_qtu5q")

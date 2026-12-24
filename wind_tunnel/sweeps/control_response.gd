@@ -161,14 +161,16 @@ static func simulate_step_response(body : AeroBody3D, component : AeroControlCom
 	trace.seconds = seconds
 	trace.speed = speed
 	trace.altitude = altitude
-	trace.g_limit = component.flight_assist.g_limit_at(speed)
+	var assist : FlightAssist = component.flight_assist
+	trace.g_limit = assist.g_limit
+	if assist.g_limit_curve and assist.g_limit_curve.point_count > 0:
+		trace.g_limit = minf(trace.g_limit, assist.g_limit_curve.sample(speed))
 
 	#only the step drives the aircraft: a held key must not join in, and an axis whose actions are not in the project would report
 	#a missing action every step
 	for config : AeroControlConfigAxis in component.control_config.axis_configs:
 		config.use_bindings = false
 		config.input = 1.0 if config.axis_name == axis else 0.0
-	var assist : FlightAssist = component.flight_assist
 	var index := axis_index(axis)
 	var pid := axis_pid(assist, index)
 

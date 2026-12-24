@@ -9,11 +9,15 @@ const AeroMathUtils = preload("../../utils/math_utils.gd")
 const AeroNodeUtils = preload("../../utils/node_utils.gd")
 
 ## Reference to the parent [AeroBody3D].
-@onready var aero_body : AeroBody3D = get_parent() if get_parent() is AeroBody3D else null
+var aero_body : AeroBody3D:
+	set(value):
+		aero_body = value
+		if flight_assist: flight_assist.aero_body = value
 ## FlightAssist resource used to configure flight assist features.
 @export var flight_assist : FlightAssist:
 	set(value):
 		flight_assist = value
+		if value and aero_body: value.aero_body = aero_body
 		connect_configs()
 		notify_model_changed()
 ## Control configuration resource used to define control axes and key bindings.
@@ -33,6 +37,7 @@ func _get_configuration_warnings() -> PackedStringArray:
 	return warnings
 
 func _enter_tree() -> void:
+	aero_body = get_parent() as AeroBody3D
 	connect_configs()
 	
 func _ready() -> void:
@@ -54,9 +59,6 @@ func _physics_process(delta : float) -> void:
 
 #the configs are resources, and each of them says when it changes, down through the PIDs and curves it holds
 func connect_configs() -> void:
-	if flight_assist:
-		#the curve tools on the assist read the airframe through the component flying it
-		flight_assist.control_component = self
 	if flight_assist and not flight_assist.changed.is_connected(notify_model_changed):
 		flight_assist.changed.connect(notify_model_changed)
 	if control_config and not control_config.changed.is_connected(notify_model_changed):
@@ -64,8 +66,7 @@ func connect_configs() -> void:
 
 ## Tells the body that something the simulation reads has changed, which the wind tunnel listens for.
 func notify_model_changed() -> void:
-	var body : AeroBody3D = aero_body if aero_body else get_parent() as AeroBody3D
-	if body: body.notify_flight_model_changed()
+	if aero_body: aero_body.notify_flight_model_changed()
 
 ## Used internally to update the FlightAssist resource, and receive the resulting control command.
 func update_flight_assist(delta : float) -> void:

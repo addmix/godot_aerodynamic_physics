@@ -17,7 +17,7 @@ var linear_velocity : Vector3 = Vector3.ZERO
 var local_angular_velocity : Vector3 = Vector3.ZERO
 var global_transform : Transform3D = Transform3D()
 var g_force : Vector3 = Vector3.UP * 9.81
-var control_component : AeroControlComponent
+var aero_body : AeroBody3D
 
 var control_input := Vector3.ZERO
 var control_command := Vector3.ZERO
@@ -27,7 +27,7 @@ var throttle_command : float = 0.0
 		enable_flight_assist = value
 		emit_changed()
 ##Maximum turn rate (in radians per second) the flight assist will command.
-@export var max_angular_rates := Vector3(2, 1, 5.0):
+@export var max_angular_rates := Vector3(0.2, 0.1, 3.0):
 	set(value):
 		max_angular_rates = value
 		emit_changed()
@@ -84,7 +84,7 @@ var angular_rate_error := Vector3.ZERO
 		pitch_trim_samples = value
 		emit_changed()
 ##Highest dynamic pressure [member pitch_trim_curve] is fitted at when written, in pascals.
-@export_range(1000.0, 2000000.0, 1000.0) var pitch_trim_max_dynamic_pressure : float = 200000.0:
+@export_range(0.0, 200000.0, 1000.0, "or_greater") var pitch_trim_max_dynamic_pressure : float = 20000.0:
 	set(value):
 		pitch_trim_max_dynamic_pressure = value
 		emit_changed()
@@ -115,7 +115,7 @@ var angular_rate_error := Vector3.ZERO
 ##How quickly a pull settles at the G limit. At 0 the aircraft eases up to the limit; higher values make it
 ##snap up to the limit faster, at the cost of passing it slightly first. Above about 3 the pull becomes a
 ##step and the aircraft visibly overshoots.
-@export_range(0.0, 2.0, 0.05) var g_load_proportional_feedback : float = 0.0:
+@export_range(0.0, 100.0, 0.05, "or_greater") var g_load_proportional_feedback : float = 0.0:
 	set(value):
 		g_load_proportional_feedback = value
 		emit_changed()
@@ -201,29 +201,27 @@ var angular_rate_error := Vector3.ZERO
 #fits the limiter's ceiling to the airframe this assist is on and puts it in place, a tenth under the wing's own line so the
 #limiter asks for nothing the airframe cannot hold
 func write_g_limit_curve() -> void:
-	if control_component == null or control_component.aero_body == null:
-		print("The load ceiling is read from an airframe, so the assist has to be on one.")
+	if not is_instance_valid(aero_body):
+		push_error("The load ceiling is read from an airframe, so the assist has to be on one.")
 		return
 
-	var body : AeroBody3D = control_component.aero_body
-	var altitude : float = body.global_position.y
-	var airframe := TestAirframe.of(body, altitude, AeroUnits.get_density_at_altitude(altitude), AeroUnits.get_pressure_at_altitude(altitude))
+	var altitude : float = aero_body.global_position.y
+	var airframe := TestAirframe.of(aero_body, altitude, AeroUnits.get_density_at_altitude(altitude), AeroUnits.get_pressure_at_altitude(altitude))
 	var curve := AeroAnalysis.load_ceiling_curve(airframe, g_limit)
 	if curve: assume_curve("g_limit_curve", curve)
-	else: print("The airframe's load line could not be read.")
+	else: push_warning("The airframe's load line could not be read.")
 
 #fits the trim each g above level flight takes to the airframe this assist is on and puts it in place
 func write_pitch_trim_curve() -> void:
-	if control_component == null or control_component.aero_body == null:
-		print("The trim is read from an airframe, so the assist has to be on one.")
+	if not is_instance_valid(aero_body):
+		push_error("The trim is read from an airframe, so the assist has to be on one.")
 		return
 
-	var body : AeroBody3D = control_component.aero_body
-	var altitude : float = body.global_position.y
-	var airframe := TestAirframe.of(body, altitude, AeroUnits.get_density_at_altitude(altitude), AeroUnits.get_pressure_at_altitude(altitude))
+	var altitude : float = aero_body.global_position.y
+	var airframe := TestAirframe.of(aero_body, altitude, AeroUnits.get_density_at_altitude(altitude), AeroUnits.get_pressure_at_altitude(altitude))
 	var curve := AeroAnalysis.pitch_trim_curve(airframe, pitch_trim_samples, pitch_trim_max_dynamic_pressure)
 	if curve: assume_curve("pitch_trim_curve", curve)
-	else: print("The airframe's trim could not be read.")
+	else: push_warning("The airframe's trim could not be read.")
 
 #one undoable edit, so a curve that is not wanted is one undo away from gone
 func assume_curve(property : String, curve : Curve) -> void:
@@ -430,7 +428,9 @@ func flight_assist(delta : float) -> void:
 	var requested_g_load : float = 0.0
 	if enable_g_limiter and not is_equal_approx(air_speed, 0.0):
 		var zero_effort_g_load : float = global_transform.basis.y.dot(Vector3.UP)
-		var current_g_limit := min(g_limit, g_limit_curve.sample(air_speed))
+		var current_g_limit := g_limit
+		if g_limit_curve: 
+			current_g_limit = min(current_g_limit, g_limit_curve.sample(air_speed))
 		#use negative G limit when pitching down
 		if control_input.x < 0.0: 
 			current_g_limit = -min(current_g_limit, negative_g_limit)

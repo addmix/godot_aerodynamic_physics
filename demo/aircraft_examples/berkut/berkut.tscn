@@ -4,7 +4,7 @@
 [ext_resource type="Script" uid="uid://cc5dwx5pqkaur" path="res://addons/godot_aerodynamic_physics/core/controls/aero_control_component.gd" id="2_ru4cv"]
 [ext_resource type="Script" uid="uid://b4xqlunpiyivk" path="res://addons/godot_aerodynamic_physics/utils/pid.gd" id="3_k5k50"]
 [ext_resource type="Script" uid="uid://dfbhcpt1rr3ai" path="res://addons/godot_aerodynamic_physics/core/controls/aero_control_config_axis.gd" id="3_n7fye"]
-[ext_resource type="Script" uid="uid://cdp8dc63ytxx1" path="res://addons/godot_aerodynamic_physics/core/flight_assist.gd" id="4_a3l80"]
+[ext_resource type="Script" uid="uid://cdp8dc63ytxx1" path="res://addons/godot_aerodynamic_physics/core/controls/flight_assist.gd" id="4_a3l80"]
 [ext_resource type="Script" uid="uid://cbgqb7g7mmwtu" path="res://addons/godot_aerodynamic_physics/core/controls/aero_control_config.gd" id="4_xamb0"]
 [ext_resource type="Script" uid="uid://cii4ohipynhcc" path="res://addons/godot_aerodynamic_physics/core/easy_lift_curve.gd" id="8_maaxn"]
 [ext_resource type="Script" uid="uid://c46td0go5kvp6" path="res://addons/godot_aerodynamic_physics/core/controls/aero_influencer_control_axis_config.gd" id="8_xamb0"]
@@ -21,59 +21,54 @@ friction = 0.0
 [sub_resource type="Resource" id="Resource_rrmb4"]
 script = ExtResource("3_k5k50")
 p = 0.001
-i = 0.0
 d = 0.01
 
 [sub_resource type="Resource" id="Resource_eo8u4"]
 script = ExtResource("3_k5k50")
-p = 1.0
 i = 0.05
 d = 0.1
 
 [sub_resource type="Resource" id="Resource_rv6uo"]
 script = ExtResource("3_k5k50")
 p = 2.0
-i = 0.0
-d = 0.0
 
 [sub_resource type="Resource" id="Resource_xyrqe"]
 script = ExtResource("3_k5k50")
 p = 0.01
-i = 0.0
-d = 0.0
 
 [sub_resource type="Resource" id="Resource_kw2nn"]
 script = ExtResource("3_k5k50")
-p = 1.0
-i = 0.0
-d = 0.0
+
+[sub_resource type="Curve" id="Curve_2kj11"]
+_limits = [0.0, 11.11111111111111, 62.865434298260425, 198.79795847817195]
+_data = [Vector2(62.865434298260425, 1), 0.0, 0.03181398525795825, 0, 0, Vector2(198.79795847817195, 10), 0.10060465486216752, 0.0, 0, 0]
+point_count = 2
 
 [sub_resource type="Resource" id="Resource_0euej"]
 script = ExtResource("3_k5k50")
 p = 10.0
-i = 0.0
-d = 0.0
 
 [sub_resource type="Resource" id="Resource_nb4wf"]
 script = ExtResource("3_k5k50")
 p = 10.0
-i = 0.0
-d = 0.0
 
 [sub_resource type="Resource" id="Resource_svion"]
 script = ExtResource("3_k5k50")
-p = 1.2
-i = 6.0
-d = 0.0
+p = 6.0
+i = 30.0
 clamp_integral = true
 min_integral = -0.1
 max_integral = 0.1
 
+[sub_resource type="Curve" id="Curve_iktab"]
+_limits = [-1.0, 1.0, 0.0, 20000.0]
+_data = [Vector2(4001.124069380974, 0.9968558182373101), -0.0004809808360715568, -0.0004809808360715568, 0, 0, Vector2(4631.414518706654, 0.6936981909527272), -0.0007237557887777453, -0.0007237557887777453, 0, 0, Vector2(5360.9935788383045, 0.012642388785214297), -0.0004406986208088517, -0.0004406986208088517, 0, 0, Vector2(6205.502020227589, 0), -6.938548638271205e-06, -6.938548638271205e-06, 0, 0, Vector2(7183.04447799641, 0), 0.0, 0.0, 0, 0, Vector2(8314.577580458577, 0), 0.0, 0.0, 0, 0, Vector2(9624.35921888481, 0), 0.0, 0.0, 0, 0, Vector2(11140.46858998991, 0), 0.0, 0.0, 0, 0, Vector2(12895.408159851766, 0), 0.0, 0.0, 0, 0, Vector2(14926.800454209812, 0), 0.0, 0.0, 0, 0, Vector2(17278.194612985357, 0), 0.0, 0.0, 0, 0, Vector2(20000, 0), 0.0, 0.0, 0, 0]
+point_count = 12
+
 [sub_resource type="Resource" id="Resource_cn0tc"]
 script = ExtResource("3_k5k50")
-p = 0.5
-i = 0.1
-d = 0.0
+p = 2.0
+i = 3.0
 clamp_integral = true
 min_integral = -0.1
 max_integral = 0.1
@@ -82,26 +77,26 @@ max_integral = 0.1
 script = ExtResource("3_k5k50")
 p = 0.0
 i = 0.4
-d = 0.0
 
 [sub_resource type="Resource" id="Resource_7ibqc"]
 script = ExtResource("3_k5k50")
 p = 2.0
-i = 0.0
-d = 0.0
 clamp_integral = true
 min_integral = -0.1
 max_integral = 0.1
 
 [sub_resource type="Resource" id="Resource_iktab"]
 script = ExtResource("4_a3l80")
-max_angular_rates = Vector3(2, 1, 4)
-feed_forward = Vector3(0, 0, 0)
+max_angular_rates = Vector3(0.7, 0.1, 2)
+feed_forward = Vector3(0.2, 0, 2.2)
 pitch_assist_pid = SubResource("Resource_svion")
 yaw_assist_pid = SubResource("Resource_7ibqc")
 roll_assist_pid = SubResource("Resource_cn0tc")
-aoa_limit_start = 17.0
-aoa_limit_end = 20.0
+pitch_trim_curve = SubResource("Curve_iktab")
+g_limit_curve = SubResource("Curve_2kj11")
+g_load_proportional_feedback = 2.0
+aoa_limit_start = 16.0
+aoa_limit_end = 21.0
 bank_angle_pid = SubResource("Resource_eo8u4")
 heading_pid = SubResource("Resource_0euej")
 inclination_pid = SubResource("Resource_nb4wf")
@@ -188,11 +183,13 @@ bake_resolution = 23
 _data = [Vector2(0.7, 1), 0.0, 0.0, 0, 0, Vector2(1, 2), 0.0, 0.0, 0, 0, Vector2(2, 1.2), 0.181, 0.0, 0, 0]
 point_count = 3
 
-[sub_resource type="Curve" id="Curve_xm78o"]
-_limits = [-1.2, 1.2, -180.0, 180.0]
-_data = [Vector2(-180, 0), 0.0, 0.07999999999999999, 1, 1, Vector2(-169.5, 0.84), 0.07999999999999999, 0.0, 1, 0, Vector2(-135, 0.6), 0.0, 0.0, 0, 0, Vector2(-45, -0.6), 0.0, 0.0, 0, 0, Vector2(-15, -1.2), 0.0, 0.08, 0, 1, Vector2(15, 1.2), 0.08, 0.0, 1, 0, Vector2(45, 0.6), 0.0, 0.0, 0, 0, Vector2(135, -0.6), 0.0, 0.0, 0, 0, Vector2(169.5, -0.84), 0.0, 0.07999999999999999, 0, 1, Vector2(180, 0), 0.07999999999999999, 0.0, 1, 1]
+[sub_resource type="Curve" id="Curve_kx8cy"]
+_limits = [-1.6, 1.6, -180.0, 180.0]
+_data = [Vector2(-180, 0), 0.0, 0.06956521739130438, 1, 1, Vector2(-163.9, 1.12), 0.06956521739130438, 0.0, 1, 0, Vector2(-135, 0.6), 0.0, 0.0, 0, 0, Vector2(-45, -0.6), 0.0, 0.0, 0, 0, Vector2(-23, -1.6), 0.0, 0.06956521739130435, 0, 1, Vector2(23, 1.6), 0.06956521739130435, 0.0, 1, 0, Vector2(45, 0.6), 0.0, 0.0, 0, 0, Vector2(135, -0.6), 0.0, 0.0, 0, 0, Vector2(163.9, -1.12), 0.0, 0.06956521739130438, 0, 1, Vector2(180, 0), 0.06956521739130438, 0.0, 1, 1]
 point_count = 10
 script = ExtResource("8_maaxn")
+lift_coefficient = 1.6
+lift_slope = 23.0
 metadata/_custom_type_script = "uid://cii4ohipynhcc"
 
 [sub_resource type="Curve" id="Curve_flhrg"]
@@ -201,8 +198,8 @@ bake_resolution = 4
 _data = [Vector2(0, 1), 0.0, -0.0244575, 0, 0, Vector2(35.2174, 0.443437), -0.00834336, -0.00834336, 0, 0, Vector2(90, 0.291), 0.0, 0.0, 0, 0]
 point_count = 3
 
-[sub_resource type="ManualAeroSurfaceConfig" id="Resource_3aslk"]
-lift_aoa_curve = SubResource("Curve_xm78o")
+[sub_resource type="ManualAeroSurfaceConfig" id="ManualAeroSurfaceConfig_wiavu"]
+lift_aoa_curve = SubResource("Curve_kx8cy")
 min_drag_coefficient = 0.005
 max_drag_coefficient = 0.4
 drag_aoa_curve = SubResource("Curve_xk6t7")
@@ -212,6 +209,23 @@ drag_at_mach_multiplier_curve = SubResource("Curve_435wi")
 [sub_resource type="AeroSurfaceConfig" id="Resource_xm78o"]
 chord = 2.7450000000000014
 span = 6.430000000000001
+
+[sub_resource type="Curve" id="Curve_xm78o"]
+_limits = [-1.6, 1.6, -180.0, 180.0]
+_data = [Vector2(-180, 0), 0.0, 0.045714285714285714, 1, 1, Vector2(-155.5, 1.12), 0.045714285714285714, 0.0, 1, 0, Vector2(-135, 0.6), 0.0, 0.0, 0, 0, Vector2(-45, -0.6), 0.0, 0.0, 0, 0, Vector2(-35, -1.6), 0.0, 0.04571428571428572, 0, 1, Vector2(35, 1.6), 0.04571428571428572, 0.0, 1, 0, Vector2(45, 0.6), 0.0, 0.0, 0, 0, Vector2(135, -0.6), 0.0, 0.0, 0, 0, Vector2(155.5, -1.12), 0.0, 0.045714285714285714, 0, 1, Vector2(180, 0), 0.045714285714285714, 0.0, 1, 1]
+point_count = 10
+script = ExtResource("8_maaxn")
+lift_coefficient = 1.6
+lift_slope = 35.0
+metadata/_custom_type_script = "uid://cii4ohipynhcc"
+
+[sub_resource type="ManualAeroSurfaceConfig" id="Resource_3aslk"]
+lift_aoa_curve = SubResource("Curve_xm78o")
+min_drag_coefficient = 0.005
+max_drag_coefficient = 0.4
+drag_aoa_curve = SubResource("Curve_xk6t7")
+sweep_drag_multiplier_curve = SubResource("Curve_flhrg")
+drag_at_mach_multiplier_curve = SubResource("Curve_435wi")
 
 [sub_resource type="AeroSurfaceConfig" id="Resource_kx8cy"]
 chord = 0.8100000000000002
@@ -296,7 +310,7 @@ metadata/_custom_type_script = "uid://c46td0go5kvp6"
 resource_name = "roll"
 script = ExtResource("8_xamb0")
 axis_name = "roll"
-contribution = Vector3(1, 0, 0)
+contribution = Vector3(0.8, 0, 0)
 axis_flip_x = 1
 metadata/_custom_type_script = "uid://c46td0go5kvp6"
 
@@ -320,11 +334,11 @@ _data = [Vector2(0.7, 1), 0.0, 0.0, 0, 0, Vector2(1, 2), 0.0, 0.0, 0, 0, Vector2
 point_count = 3
 
 [sub_resource type="Curve" id="Curve_maaxn"]
-_limits = [-0.6, 0.6, -180.0, 180.0]
-_data = [Vector2(-180, 0), 0.0, 0.02, 1, 1, Vector2(-160, 0.4), 0.02, 0.0, 1, 0, Vector2(-135, 0.6), 0.0, 0.0, 0, 0, Vector2(-45, -0.6), 0.0, 0.0, 0, 0, Vector2(-22.5, -0.45), 0.0, 0.02, 0, 1, Vector2(27.5, 0.55), 0.02, 0.0, 1, 0, Vector2(45, 0.6), 0.0, 0.0, 0, 0, Vector2(135, -0.6), 0.0, 0.0, 0, 0, Vector2(155, -0.5), 0.0, 0.02, 0, 1, Vector2(180, 0), 0.02, 0.0, 1, 1]
+_limits = [-0.7699999999999999, 0.7699999999999999, -180.0, 180.0]
+_data = [Vector2(-180, 0), 0.0, 0.028, 1, 1, Vector2(-160, 0.56), 0.028, 0.0, 1, 0, Vector2(-135, 0.6), 0.0, 0.0, 0, 0, Vector2(-45, -0.6), 0.0, 0.0, 0, 0, Vector2(-22.5, -0.63), 0.0, 0.027999999999999997, 0, 1, Vector2(27.5, 0.7699999999999999), 0.027999999999999997, 0.0, 1, 0, Vector2(45, 0.6), 0.0, 0.0, 0, 0, Vector2(135, -0.6), 0.0, 0.0, 0, 0, Vector2(155, -0.7), 0.0, 0.027999999999999997, 0, 1, Vector2(180, 0), 0.027999999999999997, 0.0, 1, 1]
 point_count = 10
 script = ExtResource("8_maaxn")
-lift_coefficient = 0.5
+lift_coefficient = 0.7
 lift_slope = 25.0
 camber = 0.1
 reverse_lift_penalty = 0.1
@@ -338,15 +352,15 @@ point_count = 3
 
 [sub_resource type="ManualAeroSurfaceConfig" id="Resource_akoyd"]
 lift_aoa_curve = SubResource("Curve_maaxn")
-min_drag_coefficient = 0.01
+min_drag_coefficient = 0.004
 max_drag_coefficient = 0.5
 drag_aoa_curve = SubResource("Curve_pncr3")
 sweep_drag_multiplier_curve = SubResource("Curve_eh7vn")
 drag_at_mach_multiplier_curve = SubResource("Curve_a71sr")
 
 [sub_resource type="AeroSurfaceConfig" id="Resource_tbqwi"]
-chord = 9.029999999999998
-span = 3.465
+chord = 11.255
+span = 3.89
 
 [sub_resource type="AeroSurfaceConfig" id="Resource_gdnov"]
 chord = 8.535
@@ -373,124 +387,124 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.932435843204834, 0)
 collision_layer = 16385
 mass = 25670.0
 physics_material_override = SubResource("PhysicsMaterial_k5k50")
-center_of_mass = Vector3(0, 0, 3.16)
+center_of_mass = Vector3(0, 0, 2.84)
 can_sleep = false
 
-[node name="AeroControlComponent" type="Node" parent="." index="0" unique_id=1165399730]
+[node name="AeroControlComponent" type="Node" parent="." index="3" unique_id=1165399730]
 script = ExtResource("2_ru4cv")
 flight_assist = SubResource("Resource_iktab")
 control_config = SubResource("Resource_maaxn")
 metadata/_custom_type_script = "uid://cc5dwx5pqkaur"
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="." index="2" unique_id=100287743]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." index="4" unique_id=100287743]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.99608)
 shape = SubResource("BoxShape3D_bibfa")
 
-[node name="CollisionShape3D6" type="CollisionShape3D" parent="." index="3" unique_id=587730759]
+[node name="CollisionShape3D6" type="CollisionShape3D" parent="." index="5" unique_id=587730759]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.125964, 8.25895)
 shape = SubResource("BoxShape3D_anlvu")
 
-[node name="CollisionShape3D8" type="CollisionShape3D" parent="." index="4" unique_id=1381717698]
+[node name="CollisionShape3D8" type="CollisionShape3D" parent="." index="6" unique_id=1381717698]
 transform = Transform3D(0.5, 0, -0.866025, 0, 1, 0, 0.866025, 0, 0.5, 1.36013, 0.125964, -2.27298)
 shape = SubResource("BoxShape3D_2j7hr")
 
-[node name="CollisionShape3D9" type="CollisionShape3D" parent="." index="5" unique_id=1439177608]
+[node name="CollisionShape3D9" type="CollisionShape3D" parent="." index="7" unique_id=1439177608]
 transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, -1.3601, 0.126, -2.273)
 shape = SubResource("BoxShape3D_2j7hr")
 
-[node name="CollisionShape3D2" type="CollisionShape3D" parent="." index="6" unique_id=1038771644]
+[node name="CollisionShape3D2" type="CollisionShape3D" parent="." index="8" unique_id=1038771644]
 transform = Transform3D(1, 0, 0, 0, 0.141038, -0.990004, 0, 0.990004, 0.141038, 0, -0.476299, -7.47342)
 shape = SubResource("CapsuleShape3D_2j7hr")
 
-[node name="CollisionShape3D3" type="CollisionShape3D" parent="." index="7" unique_id=2144598312]
+[node name="CollisionShape3D3" type="CollisionShape3D" parent="." index="9" unique_id=2144598312]
 transform = Transform3D(1, 0, 0, 0, 0.0882702, -0.996097, 0, 0.996097, 0.0882702, 0, 0.284222, -5.5408)
 shape = SubResource("CapsuleShape3D_g4m0n")
 
-[node name="CollisionShape3D4" type="CollisionShape3D" parent="." index="8" unique_id=183634516]
+[node name="CollisionShape3D4" type="CollisionShape3D" parent="." index="10" unique_id=183634516]
 transform = Transform3D(0.930164, 0, 0.367144, 0, 1, 0, -0.367144, 0, 0.930164, 4.52139, 0.125964, 3.81087)
 shape = SubResource("BoxShape3D_g4m0n")
 
-[node name="CollisionShape3D5" type="CollisionShape3D" parent="." index="9" unique_id=270434974]
+[node name="CollisionShape3D5" type="CollisionShape3D" parent="." index="11" unique_id=270434974]
 transform = Transform3D(0.930418, 0, -0.366501, 0, 1, 0, 0.366501, 0, 0.930418, -4.5214, 0.125964, 3.8109)
 shape = SubResource("BoxShape3D_g4m0n")
 
-[node name="CollisionShape3D7" type="CollisionShape3D" parent="." index="10" unique_id=1064366434]
+[node name="CollisionShape3D7" type="CollisionShape3D" parent="." index="12" unique_id=1064366434]
 transform = Transform3D(0.991865, 0.0932938, -0.0866066, -0.127297, 0.726923, -0.674818, 0, 0.680353, 0.732885, 2.82462, 1.18151, 7.60644)
 shape = SubResource("BoxShape3D_evj55")
 
-[node name="WingR" type="ManualAeroSurface3D" parent="." index="11" unique_id=271328262]
-manual_config = SubResource("Resource_3aslk")
+[node name="WingR" type="ManualAeroSurface3D" parent="." index="13" unique_id=271328262]
+manual_config = SubResource("ManualAeroSurfaceConfig_wiavu")
 wing_config = SubResource("Resource_xm78o")
 mirror_axis = 1
 mirror_id = 1436134044
 show_debug = true
 transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, 4.52924, 0, 2.6191085208624307)
 
-[node name="AileronR" type="ManualAeroSurface3D" parent="WingR" index="0" unique_id=841610577]
+[node name="AileronR" type="ManualAeroSurface3D" parent="WingR" index="3" unique_id=841610577]
 manual_config = SubResource("Resource_3aslk")
 wing_config = SubResource("Resource_kx8cy")
 actuation_config = SubResource("Resource_v3sf0")
 show_debug = true
 transform = Transform3D(0.950158, 0, 0.31176899999999996, 0, 1, 0, -0.31176899999999996, 0, 0.950158, 1.3137939366365208, 0, 1.176973331823338)
 
-[node name="CSGBox3D" type="CSGBox3D" parent="WingR/AileronR" index="0" unique_id=271991126]
+[node name="CSGBox3D" type="CSGBox3D" parent="WingR/AileronR" index="3" unique_id=271991126]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.22045e-15, 0, 0.54)
 size = Vector3(1.78967, 0.0777806, 1.45473)
 
-[node name="WingRMirror" type="ManualAeroSurface3D" parent="." index="12" unique_id=389586509]
-manual_config = SubResource("Resource_3aslk")
+[node name="WingRMirror" type="ManualAeroSurface3D" parent="." index="14" unique_id=389586509]
+manual_config = SubResource("ManualAeroSurfaceConfig_wiavu")
 wing_config = SubResource("Resource_xm78o")
 mirror_axis = 1
 mirror_id = -1436134044
 show_debug = true
 transform = Transform3D(-0.939693, 0, -0.34202, 0, 1, 0, -0.34202, 0, 0.939693, -4.52924, 0, 2.6191085208624307)
 
-[node name="AileronR" type="ManualAeroSurface3D" parent="WingRMirror" index="0" unique_id=1074135310]
+[node name="AileronR" type="ManualAeroSurface3D" parent="WingRMirror" index="3" unique_id=1074135310]
 manual_config = SubResource("Resource_3aslk")
 wing_config = SubResource("Resource_kx8cy")
 actuation_config = SubResource("Resource_v3sf0")
 show_debug = true
 transform = Transform3D(0.950158, 0, 0.31176899999999996, 0, 1, 0, -0.31176899999999996, 0, 0.950158, 1.3137939366365208, 0, 1.176973331823338)
 
-[node name="CSGBox3D" type="CSGBox3D" parent="WingRMirror/AileronR" index="0" unique_id=1456419901]
+[node name="CSGBox3D" type="CSGBox3D" parent="WingRMirror/AileronR" index="3" unique_id=1456419901]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.22045e-15, 0, 0.54)
 size = Vector3(1.78967, 0.0777806, 1.45473)
 
-[node name="CanardRRotate" type="AeroInfluencer3D" parent="." index="13" unique_id=299556968]
+[node name="CanardRRotate" type="AeroInfluencer3D" parent="." index="15" unique_id=299556968]
 mirror_axis = 1
 mirror_id = 435924293
 actuation_config = SubResource("Resource_tso66")
 show_debug = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.06333, 0, -0.961261)
 
-[node name="CanardR" type="ManualAeroSurface3D" parent="CanardRRotate" index="0" unique_id=451870981]
+[node name="CanardR" type="ManualAeroSurface3D" parent="CanardRRotate" index="3" unique_id=451870981]
 manual_config = SubResource("Resource_3aslk")
 wing_config = SubResource("Resource_435wi")
 show_debug = true
 transform = Transform3D(0.503572, 0, -0.863953, 0, 1, 0, 0.863953, 0, 0.503572, 0.9854160574002476, 0, 0.275143)
 
-[node name="CSGBox3D" type="CSGBox3D" parent="CanardRRotate/CanardR" index="0" unique_id=1076272833]
+[node name="CSGBox3D" type="CSGBox3D" parent="CanardRRotate/CanardR" index="3" unique_id=1076272833]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.523739, 0, 0.224015)
 size = Vector3(1.78967, 0.0777806, 1.45473)
 
-[node name="CanardRRotateMirror" type="AeroInfluencer3D" parent="." index="14" unique_id=290479802]
+[node name="CanardRRotateMirror" type="AeroInfluencer3D" parent="." index="16" unique_id=290479802]
 mirror_axis = 1
 mirror_id = -435924293
 actuation_config = SubResource("Resource_tso66")
 show_debug = true
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, -2.06333, 0, -0.961261)
 
-[node name="CanardR" type="ManualAeroSurface3D" parent="CanardRRotateMirror" index="0" unique_id=693351200]
+[node name="CanardR" type="ManualAeroSurface3D" parent="CanardRRotateMirror" index="3" unique_id=693351200]
 manual_config = SubResource("Resource_3aslk")
 wing_config = SubResource("Resource_435wi")
 show_debug = true
 transform = Transform3D(0.503572, 0, -0.863953, 0, 1, 0, 0.863953, 0, 0.503572, 0.9854160574002476, 0, 0.275143)
 
-[node name="CSGBox3D" type="CSGBox3D" parent="CanardRRotateMirror/CanardR" index="0" unique_id=1365842895]
+[node name="CSGBox3D" type="CSGBox3D" parent="CanardRRotateMirror/CanardR" index="3" unique_id=1365842895]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.523739, 0, 0.224015)
 size = Vector3(1.78967, 0.0777806, 1.45473)
 
-[node name="VerticalStabR" type="ManualAeroSurface3D" parent="." index="15" unique_id=1979914479]
+[node name="VerticalStabR" type="ManualAeroSurface3D" parent="." index="17" unique_id=1979914479]
 manual_config = SubResource("Resource_3aslk")
 wing_config = SubResource("Resource_f8ilg")
 mirror_axis = 1
@@ -498,18 +512,18 @@ mirror_id = 367122091
 show_debug = true
 transform = Transform3D(0.10002800000000008, -0.9905090793343412, -0.09426234989931362, 0.720866, 0.13744442826808292, -0.6793095851898523, 0.6858180000000001, -5.43934752814077e-07, 0.7277733418679541, 2.8631, 1.4713, 7.6651)
 
-[node name="RudderR" type="ManualAeroSurface3D" parent="VerticalStabR" index="0" unique_id=1012033802]
+[node name="RudderR" type="ManualAeroSurface3D" parent="VerticalStabR" index="3" unique_id=1012033802]
 manual_config = SubResource("Resource_3aslk")
 wing_config = SubResource("Resource_n8r76")
 actuation_config = SubResource("Resource_qcywl")
 show_debug = true
 transform = Transform3D(0.7431449999999999, 0, 0.669131, 0, 1, 0, -0.669131, 0, 0.7431449999999999, 0.9699, 0, 0.5558)
 
-[node name="CSGBox3D" type="CSGBox3D" parent="VerticalStabR/RudderR" index="0" unique_id=482646407]
+[node name="CSGBox3D" type="CSGBox3D" parent="VerticalStabR/RudderR" index="3" unique_id=482646407]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.22045e-15, 0, 0.54)
 size = Vector3(1.78967, 0.0777806, 1.45473)
 
-[node name="VerticalStabRMirror" type="ManualAeroSurface3D" parent="." index="16" unique_id=1380493207]
+[node name="VerticalStabRMirror" type="ManualAeroSurface3D" parent="." index="18" unique_id=1380493207]
 manual_config = SubResource("Resource_3aslk")
 wing_config = SubResource("Resource_f8ilg")
 mirror_axis = 1
@@ -517,18 +531,18 @@ mirror_id = -367122091
 show_debug = true
 transform = Transform3D(-0.10002800000000008, 0.9905090793343412, 0.09426234989931362, 0.720866, 0.13744442826808292, -0.6793095851898523, 0.6858180000000001, -5.43934752814077e-07, 0.7277733418679541, -2.8631, 1.4713, 7.6651)
 
-[node name="RudderR" type="ManualAeroSurface3D" parent="VerticalStabRMirror" index="0" unique_id=1175191527]
+[node name="RudderR" type="ManualAeroSurface3D" parent="VerticalStabRMirror" index="3" unique_id=1175191527]
 manual_config = SubResource("Resource_3aslk")
 wing_config = SubResource("Resource_n8r76")
 actuation_config = SubResource("Resource_qcywl")
 show_debug = true
 transform = Transform3D(0.7431449999999999, 0, 0.669131, 0, 1, 0, -0.669131, 0, 0.7431449999999999, 0.9699, 0, 0.5558)
 
-[node name="CSGBox3D" type="CSGBox3D" parent="VerticalStabRMirror/RudderR" index="0" unique_id=1370154291]
+[node name="CSGBox3D" type="CSGBox3D" parent="VerticalStabRMirror/RudderR" index="3" unique_id=1370154291]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.22045e-15, 0, 0.54)
 size = Vector3(1.78967, 0.0777806, 1.45473)
 
-[node name="HorizontalStabR" type="ManualAeroSurface3D" parent="." index="17" unique_id=375728107]
+[node name="HorizontalStabR" type="ManualAeroSurface3D" parent="." index="19" unique_id=375728107]
 manual_config = SubResource("Resource_3aslk")
 wing_config = SubResource("Resource_7e6ah")
 mirror_axis = 1
@@ -537,11 +551,11 @@ actuation_config = SubResource("Resource_lbuia")
 show_debug = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.81934, 0, 8.98568)
 
-[node name="CSGBox3D" type="CSGBox3D" parent="HorizontalStabR" index="0" unique_id=1953905561]
+[node name="CSGBox3D" type="CSGBox3D" parent="HorizontalStabR" index="3" unique_id=1953905561]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.819101)
 size = Vector3(1, 0.0954192, 2.6382)
 
-[node name="HorizontalStabRMirror" type="ManualAeroSurface3D" parent="." index="18" unique_id=395050826]
+[node name="HorizontalStabRMirror" type="ManualAeroSurface3D" parent="." index="20" unique_id=395050826]
 manual_config = SubResource("Resource_3aslk")
 wing_config = SubResource("Resource_7e6ah")
 mirror_axis = 1
@@ -550,23 +564,23 @@ actuation_config = SubResource("Resource_lbuia")
 show_debug = true
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, -2.81934, 0, 8.98568)
 
-[node name="CSGBox3D" type="CSGBox3D" parent="HorizontalStabRMirror" index="0" unique_id=676498810]
+[node name="CSGBox3D" type="CSGBox3D" parent="HorizontalStabRMirror" index="3" unique_id=676498810]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.819101)
 size = Vector3(1, 0.0954192, 2.6382)
 
-[node name="Body" type="ManualAeroSurface3D" parent="." index="19" unique_id=731583841]
+[node name="Body" type="ManualAeroSurface3D" parent="." index="21" unique_id=731583841]
 manual_config = SubResource("Resource_akoyd")
 wing_config = SubResource("Resource_tbqwi")
 show_debug = true
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.608592281542396)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.8806786071803088)
 
-[node name="Body2" type="ManualAeroSurface3D" parent="." index="20" unique_id=754365591]
+[node name="Body2" type="ManualAeroSurface3D" parent="." index="22" unique_id=754365591]
 manual_config = SubResource("Resource_akoyd")
 wing_config = SubResource("Resource_gdnov")
 show_debug = true
 transform = Transform3D(6.12303e-17, -1, 0, 1, 6.12303e-17, 0, 0, 0, 1, 0, 0, 2.608592281542396)
 
-[node name="CameraRotator" type="Node3D" parent="." index="21" unique_id=991116405]
+[node name="CameraRotator" type="Node3D" parent="." index="23" unique_id=991116405]
 script = ExtResource("14_xm78o")
 
 [node name="Camera3D" type="Camera3D" parent="CameraRotator" index="0" unique_id=1546900829]
@@ -585,11 +599,11 @@ Launch Ball: Space"
 [node name="FlightInfoLabel" parent="CameraRotator/Camera3D" index="1" unique_id=1498651923 instance=ExtResource("13_2kj11")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5125, 1.313, -2.986)
 
-[node name="CollisionShape3D10" type="CollisionShape3D" parent="." index="22" unique_id=1103241291]
+[node name="CollisionShape3D10" type="CollisionShape3D" parent="." index="24" unique_id=1103241291]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.713567, -0.272352)
 shape = SubResource("BoxShape3D_a3l80")
 
-[node name="AeroThruster3D" type="AeroInfluencer3D" parent="." index="23" unique_id=2115874343]
+[node name="AeroThruster3D" type="AeroInfluencer3D" parent="." index="25" unique_id=2115874343]
 show_debug = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.736963, 0, 9.98938)
 script = ExtResource("13_a3l80")
@@ -597,7 +611,7 @@ throttle_control_config = SubResource("Resource_gkkrv")
 max_thrust_force = 93100.0
 metadata/_custom_type_script = "uid://3kjm0rdymoth"
 
-[node name="AeroThruster3D2" type="AeroInfluencer3D" parent="." index="24" unique_id=565993834]
+[node name="AeroThruster3D2" type="AeroInfluencer3D" parent="." index="26" unique_id=565993834]
 show_debug = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.737, 0, 9.98936)
 script = ExtResource("13_a3l80")
@@ -605,8 +619,8 @@ throttle_control_config = SubResource("Resource_gkkrv")
 max_thrust_force = 93100.0
 metadata/_custom_type_script = "uid://3kjm0rdymoth"
 
-[node name="BallLauncher" type="Marker3D" parent="." index="25" unique_id=1656604618]
+[node name="BallLauncher" type="Marker3D" parent="." index="27" unique_id=1656604618]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.93934, -7.60912)
 script = ExtResource("15_iktab")
 
-[node name="FloatingHUD" parent="." index="27" unique_id=1323450826 instance=ExtResource("18_kx8cy")]
+[node name="FloatingHUD" parent="." index="28" unique_id=1323450826 instance=ExtResource("18_kx8cy")]

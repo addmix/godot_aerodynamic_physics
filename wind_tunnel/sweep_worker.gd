@@ -106,15 +106,8 @@ func copy_aircraft(aircraft : AeroBody3D) -> AeroBody3D:
 		if influencer.actuation_config == null or is_turned_part(influencer, aircraft): continue
 		authored_poses[aircraft.get_path_to(influencer)] = influencer.default_transform
 
-	viewport.add_child(copy)
-
-	for path : NodePath in authored_poses:
-		var part := copy.get_node_or_null(path) as AeroInfluencer3D
-		if part: part.transform = authored_poses[path]
-
-	#the copy takes its own copy of everything a run drives. the editor leaves these resources shared with the
-	#aircraft in the scene, so a run opening the throttle would be flying the aircraft being edited as well, and
-	#its preview would hand the change back as an edit of the model, which starts a sweep over again
+	#the copy takes its own copy of everything a run drives, before it enters the tree: the editor leaves these
+	#resources shared with the aircraft in the scene, and entering the tree hands the assist the copy's body
 	for node : Node in copy.find_children("*", "AeroControlComponent", true, false):
 		var component := node as AeroControlComponent
 		if component.control_config: component.control_config = component.control_config.duplicate(true)
@@ -130,6 +123,12 @@ func copy_aircraft(aircraft : AeroBody3D) -> AeroBody3D:
 			influencer.propeller_speed_control_config = influencer.propeller_speed_control_config.duplicate(true)
 		if influencer is AeroCyclicPropeller3D and influencer.cyclic_control_config:
 			influencer.cyclic_control_config = influencer.cyclic_control_config.duplicate(true)
+
+	viewport.add_child(copy)
+
+	for path : NodePath in authored_poses:
+		var part := copy.get_node_or_null(path) as AeroInfluencer3D
+		if part: part.transform = authored_poses[path]
 
 	return copy
 
